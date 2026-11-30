@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>App 资源库识别原型</title>
+<style>
+  :root { --bg: #f6f7f6; --ink: #1d2629; --muted: #5b6669; --line: #d5dbda; --ok: #1f7a4d; --warn: #a86200; --bad: #b3261e; --card: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #151a1b; --ink: #e8eceb; --muted: #9aa5a7; --line: #2c3537; --card: #1d2426; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  .banner { background: #fff3cd; color: #5c4400; padding: 8px 12px; border-radius: 8px; font-size: 14px; }
+  h1 { font-size: 26px; margin: 16px 0 4px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 16px 0; }
+  .controls label { display: flex; gap: 6px; align-items: center; }
+  input[type=number] { width: 70px; }
+  button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  #stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 12px 0; }
+  #stats div { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  #stats b { display: block; font-size: 22px; }
+  #stats span { color: var(--muted); font-size: 14px; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .app { display: flex; gap: 8px; align-items: center; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--ok); border-radius: 8px; padding: 6px; }
+  .app.clip { opacity: .45; border-left-color: var(--line); }
+  .app.near { border-left-color: var(--warn); } .app.extra { border-left-color: var(--bad); }
+  .app img { width: 40px; height: 40px; border-radius: 9px; flex: none; }
+  .app input { width: 100%; border: 0; background: transparent; color: var(--ink); font: inherit; }
+  .app small { color: var(--muted); display: block; font-size: 13px; }
+  #log { white-space: pre-wrap; font: 13px/1.45 ui-monospace, monospace; color: var(--muted); max-height: 220px; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  .missing { color: var(--bad); }
+  video, #debug { max-width: 100%; }
+  #review-tabs { display: flex; gap: 8px; margin: 8px 0 12px; }
+  #review-tabs button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+  #review-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+  .pick { display: flex; gap: 8px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+  .pick.off { opacity: .55; }
+  .pick input[type=checkbox] { width: 22px; height: 22px; flex: none; }
+  .pick img { width: 40px; height: 40px; border-radius: 9px; flex: none; }
+  .pick span { min-width: 0; flex: 1; }
+  .rename { width: 100%; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; }
+  .tag { display: inline-block; font-style: normal; font-size: 13px; padding: 0 6px; margin-right: 4px; border-radius: 6px; background: var(--line); color: var(--ink); }
+  .tag.warn { background: #f3d9a4; color: #5c3b00; } .tag.ok { background: #cde8d8; color: #12442b; }
+  #make { background: #2f6b4f; color: #fff; border: 0; font-size: 17px; padding: 10px 20px; margin-top: 16px; }
+  #make:disabled { opacity: .5; }
+  #make-status { color: var(--muted); }
+  #variants { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+  #variants button[aria-pressed=true] { background: #2f6b4f; color: #fff; border-color: #2f6b4f; }
+  #chart { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<main>
+  <p class="banner">PROTOTYPE，用完即弃。录屏和截图只在这个页面里处理，不会上传。只有你在确认清单里勾选的 App 名字，会在点「生成四象限」时发给 OpenAI。</p>
+  <h1>App 资源库识别原型</h1>
+  <p>在 App 资源库顶部下拉，出现按字母排的列表后，从头滑到尾录一段屏（或截几张图），放进来。</p>
+  <div class="controls">
+    <input id="files" type="file" accept="video/*,image/*" multiple>
+    <label>抽帧间隔 <input id="interval" type="number" value="50" min="30" step="10"> ms</label>
+    <label>OCR 线程 <input id="threads" type="number" value="4" min="1" max="6"></label>
+    <button id="export" type="button">导出 JSON</button>
+  </div>
+  <p id="progress" style="font-size:18px;font-weight:600"></p>
+  <div id="stats"></div>
+  <h2>识别结果</h2>
+  <div id="grid"></div>
+  <section id="review" hidden>
+    <h2>确认清单</h2>
+    <p>看着图标确认：勾上的才会发送，默认全部勾上。不想放进图里的取消勾选；标签只是提醒（交友、金融、健康等），名字认错了可以直接改。</p>
+    <p id="review-summary" style="font-weight:600"></p>
+    <div id="review-tabs"><button type="button" data-filter="all">全部</button><button type="button" data-filter="hidden">不发送的</button><button type="button" data-filter="shaky">没认清的</button></div>
+    <div id="review-list"></div>
+    <button id="make" type="button">生成四象限</button>
+    <p id="make-status"></p>
+  </section>
+  <section id="chart-wrap" hidden>
+    <h2>你的 App 四象限</h2>
+    <div id="variants"></div>
+    <canvas id="chart"></canvas>
+    <p><button id="save" type="button">保存 PNG</button></p>
+  </section>
+  <p id="missing" class="missing"></p>
+  <h2>日志</h2>
+  <div id="log"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js"></script>
+<script src="app.js"></script>
+<script src="quadrant.js"></script>
+</body>
+</html>
