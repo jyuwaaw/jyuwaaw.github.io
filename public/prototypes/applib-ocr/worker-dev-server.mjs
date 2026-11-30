@@ -3,7 +3,14 @@
 // without deploying anything.
 // Run from the repo root: node --env-file=.env.local public/prototypes/applib-ocr/worker-dev-server.mjs
 import { createServer } from 'node:http';
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
 import worker from '../../../workers/homescreen/index.mjs';
+
+// In-memory stand-in for the D1 daily counter; resets when this server restarts.
+const db = new DatabaseSync(':memory:');
+db.exec(readFileSync(new URL('../../../workers/homescreen/migrations/0001_quadrant_daily.sql', import.meta.url), 'utf8'));
+const QUADRANT_DB = { prepare: sql => ({ bind: (...args) => ({ first: async () => db.prepare(sql).get(...args) ?? null }) }) };
 
 const env = {
   ALLOWED_ORIGINS: 'http://localhost:3000,http://192.168.0.161:3000',
@@ -11,6 +18,8 @@ const env = {
   OPENAI_API_KEY: process.env.OPENAI_API_KEY,
   QUADRANT_EFFORT: process.env.QUADRANT_EFFORT || 'medium',
   QUADRANT_MODEL: process.env.QUADRANT_MODEL || 'gpt-6.2-sol',
+  QUADRANT_DAILY_LIMIT: '1000',
+  QUADRANT_DB,
   REVIEW_LIMIT: { limit: async () => ({ success: true }) },
 };
 

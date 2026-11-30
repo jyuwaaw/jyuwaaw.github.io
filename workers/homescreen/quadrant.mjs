@@ -58,6 +58,15 @@ export function readNames(body) {
   return clean.every(Boolean) ? clean : null;
 }
 
+// Site-wide daily cap on model calls, so a viral day cannot run up the OpenAI bill.
+// Counts a call before it starts (failed calls still count) and is atomic in D1.
+export async function takeDailySlot(db, limit, now = new Date()) {
+  const day = now.toISOString().slice(0, 10);
+  const row = await db.prepare('INSERT INTO quadrant_daily (day, calls) VALUES (?1, 1) ' +
+    'ON CONFLICT (day) DO UPDATE SET calls = calls + 1 RETURNING calls').bind(day).first();
+  return row.calls <= limit;
+}
+
 // Keep only what the page can draw: known indexes, in-range scores, one point per app, no built-in apps.
 export function tidy(result, names) {
   const count = names.length;
