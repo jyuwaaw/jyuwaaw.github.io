@@ -4,8 +4,18 @@
   "compatibility_date": "2026-06-01",
   "vars": {
     "ALLOWED_ORIGINS": "https://jyuwaaw.github.io",
-    "OPENAI_MODEL": "gpt-5.4-mini"
+    "OPENAI_MODEL": "gpt-5.4-mini",
+    "QUADRANT_MODEL": "gpt-6.2-sol",
+    "QUADRANT_EFFORT": "medium",
+    // About $4 a day at ~4 cents per call with gpt-6.2-sol.
+    "QUADRANT_DAILY_LIMIT": "100"
   },
+  "d1_databases": [{
+    "binding": "QUADRANT_DB",
+    "database_name": "homescreen-quadrant",
+    "database_id": "1c8b2fd7-5db3-42b5-84dd-f26240646964",
+    "migrations_dir": "migrations"
+  }],
   "ratelimits": [
     { "name": "REVIEW_LIMIT", "namespace_id": "1849", "simple": { "limit": 5, "period": 60 } }
   ]
