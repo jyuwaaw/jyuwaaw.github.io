@@ -6,8 +6,9 @@
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const logLines = [];
-// On a phone (any host but localhost), mirror logs and the result to report-server.mjs on the Mac.
-const reportTo = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? null : `http://${location.hostname}:3099`;
+// On a phone opening the Mac's dev server over Wi-Fi, mirror logs and the result to report-server.mjs on
+// the Mac. Never on localhost or the public site: the report includes app names.
+const reportTo = /^(192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)$/.test(location.hostname) ? `http://${location.hostname}:3099` : null;
 function send(path, body) {
   if (reportTo) fetch(reportTo + path, { method: 'POST', body, keepalive: body.length < 60000 }).catch(() => {});
 }

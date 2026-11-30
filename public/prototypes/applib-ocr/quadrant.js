@@ -2,7 +2,10 @@
 // sensitive apps hidden by default, unsure reads flagged), one /quadrant call,
 // and the chart drawn on a canvas from the user's own icon crops.
 'use strict';
-const api = params.get('api') || `${location.protocol}//${location.hostname}:8787/quadrant`;
+// On the Mac or a phone on the same Wi-Fi: the local worker-dev-server.mjs. On the site: the deployed Worker.
+const localHost = /^(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)$/.test(location.hostname);
+const api = params.get('api') || (localHost ? `${location.protocol}//${location.hostname}:8787/quadrant`
+  : 'https://homescreen-review.rentmac.workers.dev/quadrant');
 
 // Hints only: every app starts ticked and the user decides. A tag just helps them spot
 // what they might rather keep off the chart. Matched on the device, before anything is sent.
