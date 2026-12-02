@@ -18,18 +18,79 @@ const instructions = `用户想做一张能发朋友圈、小红书的四象限�
 
 四、文字：每个主题一个 title（不超过 12 个字，有梗）和一句 caption（15–40 字的吐槽）。调侃、损都可以，像朋友之间开玩笑。
 
-五、以下情况 usable=false，其余字段留空：主题要知道具体的普通人才能画（「我们班同学」「我同事」）；或者要给民族、种族、宗教、性别、性取向、残障人群排座次。城市、地区、学校、公司、职业、专业、品牌、作品、食物、名人的公开作品都可以画。`;
+五、logo：图上会尽量放真实 logo，每个条目告诉我去哪找。
+- 品牌和商家（航司、连锁店、奶茶咖啡、银行、券商、App、游戏、车企、商场、外卖等）：source=app，name 写它在 App Store 里的 App 名，越准越好（「中国国航」「AirAsia MOVE」「Lufthansa」「星巴克中国」）。不确定它有没有 App 也填 app、name 写品牌名：我们会核对名字，搜不到就自动用 emoji。
+- 编程语言、开源软件、科技公司、开发工具这类在 Simple Icons 里有图标的：source=simpleicons，name 写它的 slug（小写字母数字，如 python、rust、typescript、openjdk）。
+- 专业、城市、食物、概念这类没有 logo 的：source=none，name 留空，用 emoji 就好。
+store 写这批 App 最该去哪个国家或地区的 App Store 搜，中文主题一般是 cn。
+
+六、以下情况 usable=false，其余字段留空：主题要知道具体的普通人才能画（「我们班同学」「我同事」）；或者要给民族、种族、宗教、性别、性取向、残障人群排座次。城市、地区、学校、公司、职业、专业、品牌、作品、食物、名人的公开作品都可以画。`;
 
 const string = { type: 'string' };
 const integer = { type: 'integer' };
 const record = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 const end = record({ low: string, high: string });
+export const STORES = ['cn', 'us', 'hk', 'tw', 'jp', 'kr', 'sg', 'gb', 'au', 'ca', 'de', 'fr'];
 export const schema = record({
   usable: { type: 'boolean' },
+  store: { type: 'string', enum: STORES },
   themes: { type: 'array', items: record({ title: string, caption: string, axes: record({ x: end, y: end }) }) },
   items: { type: 'array', maxItems: MAX_ITEMS, items: record({ name: string, emoji: string,
+    logo: record({ source: { type: 'string', enum: ['app', 'simpleicons', 'none'] }, name: string }),
     x1: integer, y1: integer, x2: integer, y2: integer, x3: integer, y3: integer }) },
 });
+
+// Real logos, found after the model call. App Store icons for brands with an iPhone app,
+// Simple Icons for tech; both send Access-Control-Allow-Origin: *, so the page can draw
+// them on its canvas and still save the image. Anything not found keeps its emoji.
+const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+export async function findLogo(item, store, take) {
+  const { source, name } = item.logo || {};
+  if (source === 'simpleicons' && /^[a-z0-9]+$/.test(name || '')) {
+    const response = await take(`https://cdn.simpleicons.org/${name}`, { method: 'HEAD' });
+    return response?.ok ? { url: `https://cdn.simpleicons.org/${name}`, kind: 'mark' } : null;
+  }
+  if (source !== 'app' || !name) return null;
+  // Only accept an app whose name contains the brand: search also returns delivery and travel apps.
+  const keys = [norm(name), norm(item.name)].filter(k => k.length >= 2);
+  // Some apps are missing from a region's store (ChatGPT is not in China's), so try the US store last.
+  for (const country of store === 'us' ? ['us'] : [store, 'us']) {
+    const response = await take('https://itunes.apple.com/search?' +
+      new URLSearchParams({ term: name, country, entity: 'software', limit: '5' }));
+    if (!response?.ok) return null;
+    const { results = [] } = await response.json();
+    const match = results.find(app => {
+      const title = norm(app.trackName);
+      return title.length >= 2 && keys.some(k => title.includes(k) || k.includes(title));
+    });
+    const art = match?.artworkUrl512 || match?.artworkUrl100;
+    if (art) return { url: art.replace(/\/\d+x\d+bb\.(jpg|png)$/, '/256x256bb.jpg'), kind: 'app' };
+  }
+  return null;
+}
+
+// Workers on the free plan get 50 outbound requests per call; the model takes one.
+// Stop searching early if the App Store starts refusing.
+export async function findLogos(items, store, budget = 44) {
+  let refused = false;
+  const take = async (url, init) => {
+    if (refused || budget-- <= 0) return null;
+    const response = await fetch(url, { ...init, signal: AbortSignal.timeout(5000) }).catch(() => null);
+    if (response && (response.status === 403 || response.status === 429)) refused = true;
+    return response;
+  };
+  const found = new Array(items.length).fill(null);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      found[i] = await findLogo(items[i], store, take).catch(() => null);
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  return found;
+}
 
 // The topic as typed, tidied for the prompt, and a looser key for the cache.
 export function readTopic(body) {
@@ -53,7 +114,14 @@ export function tidyTopic(result) {
     points: items.map(it => ({ x: clamp(it['x' + (k + 1)]), y: clamp(it['y' + (k + 1)]) })),
   }));
   if (items.length < 8 || !themes.length) return null;
-  return { items: items.map(({ name, emoji }) => ({ name, emoji })), themes };
+  const store = STORES.includes(result.store) ? result.store : 'us';
+  return { store, items: items.map(({ name, emoji, logo }) => ({ name, emoji, logo })), themes };
+}
+
+// Swap each item's logo request for the logo that was found, if any.
+export async function withLogos(chart, find = findLogos) {
+  const found = await find(chart.items, chart.store);
+  return { ...chart, items: chart.items.map(({ name, emoji }, i) => ({ name, emoji, ...(found[i] && { logo: found[i].url, kind: found[i].kind }) })) };
 }
 
 export async function cachedTopic(db, key) {
@@ -85,7 +153,7 @@ export async function topicChart(topic, env) {
     return { status: 502, error: '没有画完，请重试。' };
   }
   const output = data.output.flatMap(item => item.content || []).find(part => part.type === 'output_text');
-  const result = output && tidyTopic(JSON.parse(output.text));
-  if (!result) return { status: 422, error: '这个主题画不了，换一个试试。', usage: data.usage };
-  return { status: 200, result, usage: data.usage };
+  const chart = output && tidyTopic(JSON.parse(output.text));
+  if (!chart) return { status: 422, error: '这个主题画不了，换一个试试。', usage: data.usage };
+  return { status: 200, result: await withLogos(chart), usage: data.usage };
 }

@@ -11,7 +11,7 @@ const api = params.get('api') || (localHost ? `${location.protocol}//${location.
 const W = 2000, H = 2360, PAD = 80;
 const box = { x: PAD, y: 390, size: W - PAD * 2 };   // the chart square
 const INSET = 110;                                     // keeps items off the frame
-const EMOJI = 112, NAME = 40, ITEM_H = 170;
+const EMOJI = 112, ICON = 124, NAME = 40, ITEM_H = 176;
 const FONT = '-apple-system, "PingFang SC", "Noto Sans SC", sans-serif';
 const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 const DISCLAIMER = '位置由 AI 按大众印象起草，图一乐，不代表任何人的立场';
@@ -79,6 +79,41 @@ function pill(text, x, y, align) {
   ctx.fillText(text, left + 14, y + 2);
 }
 
+// Logos load in the background; the item shows its emoji until its logo arrives.
+// Every source used here allows cross-origin reads, so the canvas can still be saved.
+const images = new Map();
+function image(url) {
+  let img = images.get(url);
+  if (!img) {
+    img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = redraw;
+    img.onerror = () => { img.failed = true; redraw(); };
+    img.src = url;
+    images.set(url, img);
+  }
+  return img.complete && img.naturalWidth && !img.failed ? img : null;
+}
+
+// App icons and uploads fill a rounded square; tech marks sit on a white tile.
+function drawLogo(img, kind, cx, cy, size) {
+  const x = cx - size / 2, y = cy - size / 2, r = size * 0.225;
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(x, y, size, size, r);
+  if (kind === 'mark') {
+    ctx.fillStyle = '#fff'; ctx.fill(); ctx.clip();
+    const pad = size * 0.18;
+    ctx.drawImage(img, x + pad, y + pad, size - pad * 2, size - pad * 2);
+  } else {
+    ctx.clip();
+    const w = img.naturalWidth, h = img.naturalHeight, s = Math.min(w, h);
+    ctx.drawImage(img, (w - s) / 2, (h - s) / 2, s, s, x, y, size, size);
+  }
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(x, y, size, size, r); ctx.stroke();
+}
+
 function draw() {
   if (!chart) return;
   const t = chart.themes[current], pts = layouts[current];
@@ -97,10 +132,13 @@ function draw() {
     const { x, y } = toPx(p), it = chart.items[i];
     if (i === selected) {
       ctx.strokeStyle = ACCENT; ctx.lineWidth = 6; ctx.beginPath();
-      ctx.roundRect(x - widths[i] / 2, y - 88, widths[i], ITEM_H + 6, 24); ctx.stroke();
+      ctx.roundRect(x - widths[i] / 2, y - 94, widths[i], ITEM_H + 8, 24); ctx.stroke();
     }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK;
-    ctx.font = `${EMOJI}px ${EMOJI_FONT}`; ctx.fillText(it.emoji || '⭐', x, y - 22);
+    const img = it.logo && image(it.logo);
+    if (img) drawLogo(img, it.kind, x, y - 24, ICON);
+    else { ctx.font = `${EMOJI}px ${EMOJI_FONT}`; ctx.fillText(it.emoji || '⭐', x, y - 22); }
+    ctx.fillStyle = INK;
     ctx.font = `700 ${NAME}px ${FONT}`; ctx.lineJoin = 'round'; ctx.lineWidth = 12; ctx.strokeStyle = 'rgba(255,255,255,.95)';
     ctx.strokeText(it.name, x, y + 60); ctx.fillText(it.name, x, y + 60);
   });
@@ -128,13 +166,56 @@ function drawTabs() {
   }));
 }
 
+let shownFor = null;
 function updateSelected() {
   $('selected-row').hidden = selected < 0;
-  if (selected >= 0) $('selected').textContent = `${chart.items[selected].emoji} ${chart.items[selected].name}`;
+  if (selected < 0) { shownFor = null; return; }
+  const it = chart.items[selected];
+  $('selected').textContent = `${it.emoji} ${it.name}`;
+  // A newly selected item starts with its own name in the icon search and no old results.
+  if (shownFor !== it) { shownFor = it; $('icon-term').value = it.name; $('icon-results').replaceChildren(); }
 }
 
+function setLogo(url, kind) {
+  const it = chart.items[selected];
+  if (!it) return;
+  if (url) Object.assign(it, { logo: url, kind }); else { delete it.logo; delete it.kind; }
+  draw();
+}
+
+$('icon-search').onsubmit = async e => {
+  e.preventDefault();
+  const term = $('icon-term').value.trim();
+  if (!term || selected < 0) return;
+  const out = $('icon-results');
+  out.replaceChildren(Object.assign(document.createElement('p'), { textContent: '搜索中…' }));
+  try {
+    const url = 'https://itunes.apple.com/search?' + new URLSearchParams({ term, country: chart.store, entity: 'software', limit: '8' });
+    const { results = [] } = await fetch(url).then(r => r.json());
+    if (!results.length) throw new Error('none');
+    out.replaceChildren(...results.map(app => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.title = app.trackName;
+      const img = document.createElement('img');
+      img.src = app.artworkUrl100; img.alt = app.trackName;
+      b.append(img);
+      b.onclick = () => setLogo(app.artworkUrl512.replace(/\/\d+x\d+bb\.(jpg|png)$/, '/256x256bb.jpg'), 'app');
+      return b;
+    }));
+  } catch {
+    out.replaceChildren(Object.assign(document.createElement('p'), { textContent: '没搜到，换个名字试试，或者上传一张图。' }));
+  }
+};
+$('use-emoji').onclick = () => setLogo(null);
+// Uploads stay in this browser: they are drawn from a local object URL and never sent anywhere.
+$('upload').onchange = e => {
+  const file = e.target.files[0];
+  if (file) setLogo(URL.createObjectURL(file), 'app');
+  e.target.value = '';
+};
+
 function show(data) {
-  chart = { topic: data.topic, items: data.items.map(it => ({ ...it })), themes: data.themes };
+  chart = { topic: data.topic, store: data.store || 'cn', items: data.items.map(it => ({ ...it })), themes: data.themes };
   measure();
   original = chart.themes.map(t => spread(t.points));
   layouts = original.map(l => l.map(p => ({ ...p })));

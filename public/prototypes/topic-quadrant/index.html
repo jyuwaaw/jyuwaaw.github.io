@@ -34,6 +34,14 @@
   #new-emoji { width: 64px; text-align: center; }
   #new-name { flex: 1; }
   #selected { font-weight: 600; }
+  .panel { display: grid; gap: 10px; padding: 12px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); }
+  #icon-term { flex: 1; }
+  .upload { font-weight: 600; padding: 10px 16px; border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer; white-space: nowrap; }
+  .icons { display: flex; flex-wrap: wrap; gap: 8px; }
+  .icons:empty { display: none; }
+  .icons button { padding: 0; border: 1.5px solid var(--line); border-radius: 14px; background: none; width: 60px; height: 60px; overflow: hidden; }
+  .icons img { width: 100%; height: 100%; display: block; }
+  .icons p { margin: 0; color: var(--muted); }
   .disclaimer { margin-top: 18px; color: var(--muted); font-size: 14px; }
 </style>
 </head>
@@ -53,9 +61,18 @@
     <canvas id="chart" width="2000" height="2300" aria-label="四象限图"></canvas>
     <p class="hint">拖动图标调整位置；点一下选中，可以删掉。</p>
     <div class="tools">
-      <div class="row" id="selected-row" hidden>
-        <span>选中了 <span id="selected"></span></span>
-        <button class="ghost" id="remove">删掉</button>
+      <div class="panel" id="selected-row" hidden>
+        <div class="row">
+          <span>选中了 <span id="selected"></span></span>
+          <button class="ghost" id="remove">删掉</button>
+        </div>
+        <form class="row" id="icon-search">
+          <input id="icon-term" placeholder="搜 App 图标" aria-label="搜 App 图标">
+          <button class="ghost">换图标</button>
+          <button type="button" class="ghost" id="use-emoji">用 emoji</button>
+          <label class="upload">上传图片<input type="file" id="upload" accept="image/*" hidden></label>
+        </form>
+        <div class="icons" id="icon-results"></div>
       </div>
       <form class="row" id="add">
         <input id="new-emoji" maxlength="8" placeholder="⭐" aria-label="emoji">
