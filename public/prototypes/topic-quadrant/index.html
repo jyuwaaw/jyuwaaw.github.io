@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>主题四象限</title>
+<style>
+  /* PROTOTYPE — first version of the topic chart. */
+  :root { --ink: #1d1d1f; --muted: #6e6e73; --line: #d2d2d7; --bg: #f6f4ef; --card: #fff; --accent: #e8590c; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 -apple-system, "PingFang SC", "Noto Sans SC", sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 28px 16px 48px; }
+  h1 { margin: 0 0 4px; font-size: 28px; }
+  .lead { margin: 0 0 18px; color: var(--muted); }
+  form { display: flex; gap: 8px; }
+  input { font: inherit; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); min-width: 0; }
+  input:focus { outline: none; border-color: var(--ink); }
+  #topic { flex: 1; font-size: 18px; }
+  button { font: inherit; font-weight: 600; padding: 10px 16px; border: 0; border-radius: 12px; background: var(--ink); color: #fff; cursor: pointer; white-space: nowrap; }
+  button.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
+  button:disabled { opacity: .45; cursor: default; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+  .presets button { padding: 6px 12px; font-weight: 500; background: var(--card); color: var(--ink); border: 1.5px solid var(--line); border-radius: 999px; }
+  #status { min-height: 24px; margin: 14px 0 6px; color: var(--muted); }
+  #status.error { color: #c92a2a; }
+  .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; }
+  .tabs button { flex: none; padding: 8px 14px; font-weight: 600; background: var(--card); color: var(--ink); border: 1.5px solid var(--line); }
+  .tabs button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  canvas { display: block; width: 100%; height: auto; border-radius: 16px; background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.08); touch-action: none; cursor: grab; }
+  .hint { margin: 8px 0 14px; color: var(--muted); font-size: 15px; }
+  .tools { display: grid; gap: 10px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  #new-emoji { width: 64px; text-align: center; }
+  #new-name { flex: 1; }
+  #selected { font-weight: 600; }
+  .disclaimer { margin-top: 18px; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>想做一张什么的四象限图？</h1>
+  <p class="lead">写个主题，AI 挑出条目、定好坐标轴、先摆一版，剩下的你拖。</p>
+  <form id="ask">
+    <input id="topic" maxlength="40" placeholder="比如：大学专业、奶茶品牌、你常去的城市" autocomplete="off" enterkeyhint="go">
+    <button id="go">生成</button>
+  </form>
+  <div class="presets" id="presets"></div>
+  <p id="status"></p>
+
+  <section id="board" hidden>
+    <div class="tabs" id="tabs" role="group" aria-label="换一套坐标轴"></div>
+    <canvas id="chart" width="2000" height="2300" aria-label="四象限图"></canvas>
+    <p class="hint">拖动图标调整位置；点一下选中，可以删掉。</p>
+    <div class="tools">
+      <div class="row" id="selected-row" hidden>
+        <span>选中了 <span id="selected"></span></span>
+        <button class="ghost" id="remove">删掉</button>
+      </div>
+      <form class="row" id="add">
+        <input id="new-emoji" maxlength="8" placeholder="⭐" aria-label="emoji">
+        <input id="new-name" maxlength="16" placeholder="再加一个条目" aria-label="条目名字">
+        <button class="ghost">加上</button>
+      </form>
+      <div class="row">
+        <button class="ghost" id="reset">恢复 AI 摆法</button>
+        <button id="save">保存图片</button>
+      </div>
+    </div>
+    <p class="disclaimer">位置由 AI 按大众印象起草，图一乐，不代表任何人的立场。</p>
+  </section>
+</main>
+<script src="topic.js"></script>
+</body>
+</html>
