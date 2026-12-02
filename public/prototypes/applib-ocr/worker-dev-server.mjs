@@ -7,10 +7,14 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import worker from '../../../workers/homescreen/index.mjs';
 
-// In-memory stand-in for the D1 daily counter; resets when this server restarts.
+// In-memory stand-in for the D1 daily counter and topic cache; resets when this server restarts.
 const db = new DatabaseSync(':memory:');
-db.exec(readFileSync(new URL('../../../workers/homescreen/migrations/0001_quadrant_daily.sql', import.meta.url), 'utf8'));
-const QUADRANT_DB = { prepare: sql => ({ bind: (...args) => ({ first: async () => db.prepare(sql).get(...args) ?? null }) }) };
+for (const file of ['0001_quadrant_daily.sql', '0002_topic_cache.sql'])
+  db.exec(readFileSync(new URL('../../../workers/homescreen/migrations/' + file, import.meta.url), 'utf8'));
+const QUADRANT_DB = { prepare: sql => ({ bind: (...args) => ({
+  first: async () => db.prepare(sql).get(...args) ?? null,
+  run: async () => db.prepare(sql).run(...args),
+}) }) };
 
 const env = {
   ALLOWED_ORIGINS: 'http://localhost:3000,http://192.168.0.161:3000',

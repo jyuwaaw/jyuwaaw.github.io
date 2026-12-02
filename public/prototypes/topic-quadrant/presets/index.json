@@ -1,0 +1,62 @@
+[
+ {
+  "topic": "AI应用",
+  "file": "p7.json",
+  "lang": "zh"
+ },
+ {
+  "topic": "汽车品牌",
+  "file": "p8.json",
+  "lang": "zh"
+ },
+ {
+  "topic": "航空公司",
+  "file": "p4.json",
+  "lang": "zh"
+ },
+ {
+  "topic": "编程语言",
+  "file": "p3.json",
+  "lang": "zh"
+ },
+ {
+  "topic": "大学专业",
+  "file": "p1.json",
+  "lang": "zh"
+ },
+ {
+  "topic": "中国城市",
+  "file": "p5.json",
+  "lang": "zh"
+ },
+ {
+  "topic": "AI apps",
+  "file": "p2.json",
+  "lang": "en"
+ },
+ {
+  "topic": "Airlines",
+  "file": "p6.json",
+  "lang": "en"
+ },
+ {
+  "topic": "Car brands",
+  "file": "p9.json",
+  "lang": "en"
+ },
+ {
+  "topic": "Fast food chains",
+  "file": "p10.json",
+  "lang": "en"
+ },
+ {
+  "topic": "Programming languages",
+  "file": "p11.json",
+  "lang": "en"
+ },
+ {
+  "topic": "College majors",
+  "file": "p12.json",
+  "lang": "en"
+ }
+]
