@@ -86,21 +86,21 @@ export default {
     if (path === '/topic') {
       try {
         const { success } = await env.REVIEW_LIMIT.limit({ key: request.headers.get('CF-Connecting-IP') || 'local' });
-        if (!success) return reply(429, { error: '画得有点快，一分钟后再来。' });
-        if (Number(request.headers.get('content-length')) > 2048) return reply(413, { error: '主题太长了。' });
+        if (!success) return reply(429, { code: 'rate', error: '画得有点快，一分钟后再来。' });
+        if (Number(request.headers.get('content-length')) > 2048) return reply(413, { code: 'topic', error: '主题太长了。' });
         const topic = readTopic(await request.json().catch(() => null));
-        if (!topic) return reply(400, { error: `主题写 1–${MAX_TOPIC} 个字就好。` });
+        if (!topic) return reply(400, { code: 'topic', error: `主题写 1–${MAX_TOPIC} 个字就好。` });
         const limit = Number(env.QUADRANT_DAILY_LIMIT);
-        if (!env.QUADRANT_DB || !(limit > 0)) return reply(503, { error: '四象限还没有配置好。' });
+        if (!env.QUADRANT_DB || !(limit > 0)) return reply(503, { code: 'busy', error: '四象限还没有配置好。' });
         const cached = await cachedTopic(env.QUADRANT_DB, topic.key);
         if (cached) return reply(200, cached);
-        if (!await takeDailySlot(env.QUADRANT_DB, limit)) return reply(429, { error: '今天的图画满了，明天再来。' });
+        if (!await takeDailySlot(env.QUADRANT_DB, limit)) return reply(429, { code: 'daily', error: '今天的图画满了，明天再来。' });
         const { status, result, error, usage } = await topicChart(topic.topic, env);
         if (usage) console.log('topic usage', JSON.stringify(usage));
         if (result) await cacheTopic(env.QUADRANT_DB, topic.key, result);
-        return reply(status, result || { error });
+        return reply(status, result || { code: status === 422 ? 'unusable' : 'busy', error });
       } catch {
-        return reply(502, { error: '暂时画不出来，请稍后重试。' });
+        return reply(502, { code: 'busy', error: '暂时画不出来，请稍后重试。' });
       }
     }
     if (path === '/quadrant') {

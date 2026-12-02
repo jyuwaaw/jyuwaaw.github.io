@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>主题四象限</title>
+<title>Quadrant chart of anything</title>
 <style>
   /* PROTOTYPE — first version of the topic chart. */
   :root { --ink: #1d1d1f; --muted: #6e6e73; --line: #d2d2d7; --bg: #f6f4ef; --card: #fff; --accent: #e8590c; }
@@ -12,6 +12,8 @@
   body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 -apple-system, "PingFang SC", "Noto Sans SC", sans-serif; }
   main { max-width: 720px; margin: 0 auto; padding: 28px 16px 48px; }
   h1 { margin: 0 0 4px; font-size: 28px; }
+  .top { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+  .top button { padding: 4px 10px; font-weight: 500; font-size: 14px; }
   .lead { margin: 0 0 18px; color: var(--muted); }
   form { display: flex; gap: 8px; }
   input { font: inherit; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); min-width: 0; }
@@ -47,44 +49,45 @@
 </head>
 <body>
 <main>
-  <h1>想做一张什么的四象限图？</h1>
-  <p class="lead">写个主题，AI 挑出条目、定好坐标轴、先摆一版，剩下的你拖。</p>
+  <div class="top"><button type="button" class="ghost" id="lang" data-i18n="toggle"></button></div>
+  <h1 data-i18n="heading"></h1>
+  <p class="lead" data-i18n="lead"></p>
   <form id="ask">
-    <input id="topic" maxlength="40" placeholder="比如：大学专业、奶茶品牌、你常去的城市" autocomplete="off" enterkeyhint="go">
-    <button id="go">生成</button>
+    <input id="topic" maxlength="40" data-i18n-placeholder="topicHint" autocomplete="off" enterkeyhint="go">
+    <button id="go" data-i18n="go"></button>
   </form>
   <div class="presets" id="presets"></div>
   <p id="status"></p>
 
   <section id="board" hidden>
-    <div class="tabs" id="tabs" role="group" aria-label="换一套坐标轴"></div>
-    <canvas id="chart" width="2000" height="2300" aria-label="四象限图"></canvas>
-    <p class="hint">拖动图标调整位置；点一下选中，可以删掉。</p>
+    <div class="tabs" id="tabs" role="group"></div>
+    <canvas id="chart" width="2000" height="2300" data-i18n-aria-label="chartLabel"></canvas>
+    <p class="hint" data-i18n="hint"></p>
     <div class="tools">
       <div class="panel" id="selected-row" hidden>
         <div class="row">
-          <span>选中了 <span id="selected"></span></span>
-          <button class="ghost" id="remove">删掉</button>
+          <span><span data-i18n="selectedLabel"></span> <span id="selected"></span></span>
+          <button class="ghost" id="remove" data-i18n="remove"></button>
         </div>
         <form class="row" id="icon-search">
-          <input id="icon-term" placeholder="搜 App 图标" aria-label="搜 App 图标">
-          <button class="ghost">换图标</button>
-          <button type="button" class="ghost" id="use-emoji">用 emoji</button>
-          <label class="upload">上传图片<input type="file" id="upload" accept="image/*" hidden></label>
+          <input id="icon-term" data-i18n-placeholder="iconHint" data-i18n-aria-label="iconHint">
+          <button class="ghost" data-i18n="findIcon"></button>
+          <button type="button" class="ghost" id="use-emoji" data-i18n="useEmoji"></button>
+          <label class="upload"><span data-i18n="upload"></span><input type="file" id="upload" accept="image/*" hidden></label>
         </form>
         <div class="icons" id="icon-results"></div>
       </div>
       <form class="row" id="add">
         <input id="new-emoji" maxlength="8" placeholder="⭐" aria-label="emoji">
-        <input id="new-name" maxlength="16" placeholder="再加一个条目" aria-label="条目名字">
-        <button class="ghost">加上</button>
+        <input id="new-name" maxlength="28" data-i18n-placeholder="addHint" data-i18n-aria-label="addHint">
+        <button class="ghost" data-i18n="add"></button>
       </form>
       <div class="row">
-        <button class="ghost" id="reset">恢复 AI 摆法</button>
-        <button id="save">保存图片</button>
+        <button class="ghost" id="reset" data-i18n="reset"></button>
+        <button id="save" data-i18n="save"></button>
       </div>
     </div>
-    <p class="disclaimer">位置由 AI 按大众印象起草，图一乐，不代表任何人的立场。</p>
+    <p class="disclaimer" data-i18n="disclaimer"></p>
   </section>
 </main>
 <script src="topic.js"></script>
