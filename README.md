@@ -26,10 +26,11 @@ npm run build      # static site in dist/
 | `src/content.config.ts` | Post schema. A misspelled `category` or malformed tag fails the build. |
 | `src/lib/posts-loader.ts` | Reads `posts/`, splits each file at its `<!-- zh -->` marker into an English and a Chinese entry. |
 | `src/pages/` | One file per route. |
-| `src/components/` | Astro components, plus two React islands: `PhotoGallery.jsx` and `roast/`. |
+| `src/components/` | Astro components, plus React islands: `PhotoGallery.jsx`, `roast/` and `transcribe/`. |
 | `src/styles/global.css` | Design tokens and all shared styles. `gallery.css` is loaded only by the two albums. |
 | `lib/`, `scripts/` | Framework-independent gallery pipeline, theme bootstrap and their tests. |
-| `workers/homescreen/` | Cloudflare Worker behind Roast My Homescreen. |
+| `workers/homescreen/` | Cloudflare Worker behind Roast My Homescreen and By Ear. |
+| `tools/transcribe-eval/` | The accuracy measurements behind By Ear, and the scripts to repeat them. |
 | `workers/photo-likes/` | Cloudflare Worker + D1 migrations behind Photography likes, and likes and view counts for toys. |
 | `lib/toys.mjs` | The toys on `/play/`. One entry gives a toy its card, like button and view count. |
 
@@ -210,7 +211,7 @@ Photography has anonymous shared likes on thumbnails and in the viewer, backed b
 
 ## Play
 
-`/play/` lists the small in-browser toys; the home page shows the first two. Each is one entry in `lib/toys.mjs` (`id`, `title`, `blurb`, `href`, optional `language` and `preview`). The card's still image comes from `preview`: `'roast'` renders `src/components/roast/RoastPreview.astro`; a new toy needs its own preview component and a line for it in `src/components/ToyCard.astro`.
+`/play/` lists the small in-browser toys; the home page shows the first two. Each is one entry in `lib/toys.mjs` (`id`, `title`, `blurb`, `href`, optional `language` and `preview`). The card's still image comes from `preview`: `'roast'` renders `src/components/roast/RoastPreview.astro` and `'transcribe'` renders `src/components/transcribe/TranscribePreview.astro`; a new toy needs its own preview component and a line for it in `src/components/ToyCard.astro`.
 
 A toy's like button and view count come from the likes Worker. After adding a toy, run `npm run likes:catalog` and redeploy the Worker; see [docs/photo-likes.md](docs/photo-likes.md).
 
@@ -232,3 +233,15 @@ Set the GitHub Actions repository variable `HOMESCREEN_API_URL` to the Worker's 
 URL ending in `/review` and rebuild Pages. For local development, set the same URL in the
 environment variable `PUBLIC_HOMESCREEN_API_URL` (for example in `.env.local`) and include your local
 site origin in the development Worker's `ALLOWED_ORIGINS`. Each new analysis calls OpenAI once; repeated downloads of the same share card reuse its review.
+
+## By Ear
+
+Open `/transcribe/` for By Ear: a recording of a solo guitar or piano, at most 30 seconds of it, comes back as a piano roll, a score (with tab for guitar) and a MIDI file.
+
+- The notes are first found in the browser by [Basic Pitch](https://github.com/spotify/basic-pitch-ts) (`public/models/basic-pitch/`, Apache-2.0). Nothing is uploaded for this.
+- **Quick**, the default: the window and those notes go to the Worker's `/transcribe`, where one GPT-6.3 Astra call corrects them and names tempo, meter and key. About 20 seconds and 3 to 14 cents.
+- **Deep**, offered after a quick result: the model writes and runs its own analysis code in OpenAI's code interpreter. Three to twelve minutes and about a dollar. It needs `TRANSCRIBE_DEEP_DAILY_LIMIT` above 0; at `"0"` the page does not offer it.
+
+Both run as background responses, and the page polls `/transcribe/result`. Daily counts are kept in the quadrant chart's D1 table under their own prefixes, so there is no migration. The limits, models and efforts are the `TRANSCRIBE_*` variables in `workers/homescreen/wrangler.jsonc`; deploy the Worker as described above, and before the page that uses it.
+
+`lib/transcribe.mjs` is the contract between page and Worker, `lib/transcribe-score.mjs` writes the ABC and MIDI, and `src/components/transcribe/` is the page. Why it is built this way, with every number, is in [tools/transcribe-eval/README.md](tools/transcribe-eval/README.md). The example on the page is a real run on a GuitarSet excerpt (CC BY 4.0).

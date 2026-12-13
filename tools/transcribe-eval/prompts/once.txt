@@ -1,0 +1,14 @@
+The file ./clip.mp3 in the working directory is a recording of a solo {instrument}, at most 30 seconds long. Transcribe it into notes BY EAR, in a single listening pass. This run imitates one API request that carries the audio: you get to hear it once and then answer.
+
+Rules
+- Load ./clip.mp3 into your native audio input exactly ONCE, whole and unmodified (it is about 350 KB, small enough to pass in one piece). Do not slice it, slow it down, resample it or listen a second time.
+- Do NOT run signal-processing, FFT, spectrogram, pitch-detection, onset-detection or machine-learning code on the audio, and do not look at spectrogram or waveform images. Code is only for the one listen and for writing the output file.
+- Work only with files in the working directory. No network.
+
+Output
+- Write ./notes.json: a JSON array with one object per note you hear,
+  {"onset": <seconds from the start of clip.mp3>, "offset": <seconds>, "pitch": <MIDI note number, 60 = middle C>}.
+- A chord is several objects with the same onset. Include every note, also inner voices and bass.
+- Give your best estimate of the absolute pitch of every note. Do not refuse, and do not leave notes out because you are unsure.
+- Also write ./meta.json: {"tempo_bpm": <number>, "key": "<tonic and mode, e.g. Eb major>", "time_signature": "<e.g. 4/4>"} with your best estimates.
+- Then reply with a short summary of how confident you are in pitch and in timing.
