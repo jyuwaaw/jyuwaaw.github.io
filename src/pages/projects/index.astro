@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import ProjectList from '../../components/ProjectList.astro';
+import WorkStudy from '../../components/WorkStudy.astro';
 import { projectsByShelf, TRACKS } from '../../data/projects';
 const shelves = projectsByShelf();
 ---
@@ -9,11 +10,10 @@ const shelves = projectsByShelf();
   description="Things I built — MCP servers, Claude Code skills, and agent tooling on one shelf; RTL, UVM verification, and accelerator research on the other."
 >
   <section class="page-head wrap">
-    <h1 class="display">Two shelves, one vertical.</h1>
-    <p class="lede">
-      I used to make chips run AI; now I make AI run tools. Same instinct both
-      times — find the interface everyone says doesn't exist.
-    </p>
+    <div class="index-head">
+      <h1 class="display">Projects</h1>
+      <p class="lede">I used to make chips run AI. Now I make AI run tools.</p>
+    </div>
     <div class="filters" role="group" aria-label="Filter projects by focus" data-filters>
       <button type="button" data-track="" aria-pressed="true">All</button>
       {TRACKS.map((t) => <button type="button" data-track={t.id} aria-pressed="false">{t.label}</button>)}
@@ -22,7 +22,10 @@ const shelves = projectsByShelf();
 
   {shelves.map((shelf) => (
     <section class="band wrap row" data-shelf aria-labelledby={`shelf-${shelf.id}`}>
-      <h2 class="section-title" id={`shelf-${shelf.id}`}>{shelf.label}</h2>
+      <div class="discipline">
+        <h2 class="section-title" id={`shelf-${shelf.id}`}>{shelf.label}</h2>
+        {shelf.id !== 'play' && <WorkStudy kind={shelf.id} />}
+      </div>
       <div>
         <p class="shelf-blurb">{shelf.blurb}</p>
         <ProjectList projects={shelf.projects} showMeta />
@@ -30,6 +33,18 @@ const shelves = projectsByShelf();
     </section>
   ))}
 </Base>
+
+<style>
+  .discipline{ align-self:start; }
+  .discipline :global(.study){
+    position:static; display:block; translate:none; width:min(78%,200px); margin:30px 0 0 -6%;
+    --surface-2:var(--bg);
+  }
+  @media (max-width:900px){
+    .discipline{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .discipline :global(.study){ margin:0; width:clamp(80px,18vw,120px); }
+  }
+</style>
 
 <script>
   // Narrow the shelves in place; a shelf with no match hides. The choice is

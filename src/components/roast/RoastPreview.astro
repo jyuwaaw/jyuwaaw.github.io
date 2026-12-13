@@ -1,31 +1,67 @@
 ---
 import { example } from './example.js';
+import { getPhotoSources } from '@/lib/gallery-sources.mjs';
+
+const photos = await getPhotoSources('photography');
+const wallpaper = photos.find(photo => photo.filename === 'f256e8bd1i77f33d32cbd9e98d3fe68a.jpg');
 ---
 <div class="roast-preview" aria-hidden="true">
-  <div class="input-strip">
-    <span class="caption">Sample home screen</span>
+  <div class="phone">
+    {wallpaper && <img src={wallpaper.src} alt="" loading="lazy" decoding="async" />}
     <div class="apps">
       <span>AI</span><span>AI</span><span>AI</span><span class="mail">@<b>307</b></span>
     </div>
   </div>
   <div class="reading">
-    <div class="reading-head"><span class="caption">MBTI guess</span><strong>{example.mbti}</strong></div>
+    <span class="caption">MBTI guess</span>
+    <strong>{example.mbti}</strong>
     <div class="quote" lang="zh-CN"><b>{example.title}</b><p>{example.roast}</p></div>
   </div>
 </div>
 <style>
   .roast-preview{
-    background:var(--surface-2); color:var(--text); padding:clamp(19px,3vw,40px);
+    container-type:inline-size; position:relative; isolation:isolate; overflow:hidden;
+    background:var(--surface-2); display:flex; align-items:center; justify-content:flex-end;
+    padding-block:8%; color:var(--text);
   }
-  .caption{ display:block; color:var(--muted); font:400 12px/1.4 var(--sans); }
-  .input-strip{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 16px; padding-bottom:20px; border-bottom:1px solid var(--border-2); }
-  .apps{ display:flex; gap:5px; }
-  .apps>span{ display:grid; place-items:center; position:relative; width:29px; height:29px; font:500 13px/1 var(--sans); background:var(--border); border-radius:6px; }
-  .apps>span:nth-child(2){ background:var(--text); color:var(--surface); }
-  .apps>span:nth-child(3){ border:1px solid var(--muted); background:transparent; }
-  .mail b{ position:absolute; top:-7px; right:-7px; font:500 9px/1.2 var(--sans); padding:2px 4px; border-radius:6px; background:var(--accent); color:var(--on-accent); }
-  .reading{ padding-top:18px; }
-  .reading-head strong{ display:block; margin:2px 0 14px; font:400 clamp(54px,6vw,84px)/.96 var(--display); letter-spacing:-.065em; }
-  .quote b{ font-size:14px; font-weight:600; }
-  .quote p{ margin-top:5px; font-size:14px; line-height:1.6; color:var(--body-text); }
+  .phone{
+    position:absolute; top:14%; left:9%; width:43%; aspect-ratio:1/1.94;
+    background:#396999; border:1cqw solid #151c22; border-radius:6cqw;
+    box-shadow:0 0 0 .28cqw #8995a1,0 3cqw 5cqw #13223430;
+    overflow:hidden; rotate:-9deg; transition:rotate .45s,translate .45s;
+  }
+  .phone::after{
+    content:""; position:absolute; top:2%; left:36%; width:28%; height:3.4%;
+    background:#12171c; border-radius:5cqw;
+  }
+  .phone img{ position:absolute; width:100%; height:74%; object-fit:cover; object-position:42% 50%; }
+  .apps{ position:relative; display:flex; gap:2.1cqw; padding:10cqw 2.6cqw; }
+  .apps>span{
+    display:grid; place-items:center; position:relative; width:7.4cqw; aspect-ratio:1;
+    font:500 3.1cqw/1 var(--sans); color:#243c55; background:#dee9f3; border-radius:1.75cqw;
+  }
+  .apps>span:nth-child(2){ background:#14202c; color:#fff; }
+  .apps>span:nth-child(3){ color:white; background:#25698a; }
+  .apps .mail{ font-size:4cqw; }
+  .mail b{
+    position:absolute; top:-1.4cqw; right:-1.55cqw; font:600 2cqw/1.2 var(--sans);
+    padding:.25cqw .8cqw; border-radius:2cqw; background:#ae3831; color:white;
+  }
+  .reading{
+    position:relative; margin-right:7%; width:48%; background:var(--surface); border:1px solid var(--border);
+    padding:4.6cqw; box-shadow:0 2cqw 6cqw #0d243015; transition:translate .45s;
+  }
+  .caption{ display:block; color:var(--muted); font-size:clamp(.78rem,2.5cqw,1rem); }
+  .reading strong{ display:block; margin:0 0 3cqw; font:italic 400 13cqw/1 var(--display); letter-spacing:-.065em; }
+  .quote b{ font-size:clamp(.9375rem,3cqw,1.25rem); font-weight:600; }
+  .quote p{ margin-top:1cqw; font-size:clamp(.85rem,2.46cqw,1.0625rem); line-height:1.55; color:var(--body-text); }
+  @container (max-width:430px){
+    .phone{ left:4%; width:48%; }
+    .apps{ padding-inline:4cqw; }
+    .reading{ width:54%; margin-right:4%; }
+  }
+  @media (hover:hover) and (prefers-reduced-motion:no-preference){
+    :global(.toy-main:hover) .phone{ rotate:-5deg; translate:0 -3%; }
+    :global(.toy-main:hover) .reading{ translate:0 -4%; }
+  }
 </style>

@@ -53,7 +53,10 @@ function Record({ record, onOpen, eager = false }) {
       <span className="rs-sleeve"><Cover record={record} width="640" height="640" loading={eager ? 'eager' : 'lazy'} alt="" draggable="false" /></span>
     </span>
     <span className="rs-record-title">{record.name}</span>
-    <span className="rs-record-caption">{record.tags.slice(0, 2).join(' / ') || record.category} <span>· {copy.tracks(record.picks.length)}</span></span>
+    <span className="rs-record-caption">
+      <span>{record.tags.slice(0, 2).join(' / ') || record.category}</span>
+      <span>{copy.tracks(record.picks.length)}</span>
+    </span>
   </button><Like item={record} className="rs-record-like" /></div>;
 }
 

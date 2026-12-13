@@ -1,30 +1,46 @@
 ---
 import { singularity as film } from '../data/singularity';
 ---
-<section class="band wrap" aria-labelledby="films">
-  <h2 id="films" class="section-title">Films</h2>
-  <a class="film-feature" href={film.page}>
-    <img src={film.stills + 'at-the-desk.webp'} width="1120" height="630" loading="lazy" decoding="async" alt="A man typing by a rain-streaked window as fireworks light up the night." />
+<section class="screening" aria-labelledby="films">
+  <a class="wrap film-feature" href={film.page}>
     <div class="film-caption">
-      <p>{film.year} <span aria-hidden="true">·</span> {film.format}</p>
-      <h3>{film.title}</h3>
-      <span class="watch">Watch teaser <span aria-hidden="true">→</span></span>
+      <h2 id="films" class="eyebrow">Films</h2>
+      <h3><i>{film.title}</i></h3>
+      <p class="film-meta">{film.format} <span aria-hidden="true">·</span> {film.year}</p>
+      <p class="film-intro">{film.description}</p>
+      <span class="watch"><span class="play" aria-hidden="true"></span> Watch teaser <span class="runtime">{film.teaserLength}</span></span>
+    </div>
+    <div class="still">
+      <img src={film.stills + 'at-the-desk.webp'} width="1120" height="630" loading="lazy" decoding="async" alt="A man typing by a rain-streaked window as fireworks light up the night." />
     </div>
   </a>
 </section>
 <style>
-  #films{scroll-margin-top:112px}
-  .film-feature{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:center;gap:clamp(24px,5vw,80px);margin-top:26px}
-  .film-feature img{display:block;width:100%;height:auto}
-  .film-caption p{font-size:15px;color:var(--muted)}
-  .film-caption p span{margin:0 4px}
-  .film-caption h3{margin:6px 0 22px;font:400 clamp(44px,5.7vw,84px)/1 var(--display);letter-spacing:-.055em}
-  .watch{display:inline-block;font-size:16px;border-bottom:1px solid var(--border-2);padding-bottom:2px}
-  .film-feature:hover .watch{color:var(--accent);border-color:currentColor}
-  @media(max-width:650px){
-    .film-feature{grid-template-columns:1fr;gap:14px;margin-top:18px}
-    .film-caption{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:12px}
-    .film-caption p{grid-column:1/-1}
-    .film-caption h3{margin:2px 0 0}
+  .screening{ color:#f4f6f5; background:light-dark(#111b20,#080e11); }
+  #films{ color:#bdcbd0; scroll-margin-top:140px; }
+  .film-feature{
+    display:grid; grid-template-columns:minmax(0,.95fr) minmax(0,1.65fr);
+    align-items:center; gap:clamp(30px,5vw,80px); padding-block:var(--section-space);
+  }
+  .still{ overflow:hidden; }
+  .still img{ display:block; width:100%; height:auto; transition:transform .7s cubic-bezier(.2,.55,.3,1); }
+  .film-meta{ font-size:.9375rem; color:#bdcbd0; }
+  .film-meta span,.runtime{ margin-left:5px; }
+  .film-meta span{ margin-right:5px; }
+  .film-caption h3{ margin:24px 0 10px; font:400 clamp(3.5rem,6vw,6.2rem)/1.06 var(--display); letter-spacing:-.055em; }
+  .film-intro{ font-size:clamp(1rem,1.3vw,1.2rem); margin-top:22px; max-width:36ch; line-height:1.48; }
+  .watch{ display:flex; gap:12px; align-items:center; margin-top:32px; }
+  .play{ width:42px; height:42px; border:1px solid #b7c6cc; border-radius:50%; display:grid; place-items:center; transition:background .25s,color .25s; }
+  .play::before{ content:""; border:6px solid transparent; border-right:0; border-left:10px solid currentColor; margin-left:3px; }
+  .runtime{ font-size:.875rem; color:#bdcbd0; font-variant-numeric:tabular-nums; }
+  .film-feature:is(:hover,:focus-visible) .play{ background:#f4f6f5; color:#111b20; }
+  @media(hover:hover) and (prefers-reduced-motion:no-preference){
+    .film-feature:hover img{ transform:scale(1.035); }
+  }
+  @media(max-width:760px){
+    .film-feature{ grid-template-columns:minmax(0,1fr); gap:28px; }
+    .film-caption h3{ margin:14px 0 6px; font-size:clamp(3.75rem,12vw,5.5rem); }
+    .film-intro{ max-width:46ch; margin-top:16px; }
+    .watch{ margin-top:20px; }
   }
 </style>
