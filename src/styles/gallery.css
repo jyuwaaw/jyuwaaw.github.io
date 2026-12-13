@@ -1,27 +1,28 @@
 /* Photography keeps the frame quiet and the original compositions intact. */
 .photography-page{ background:var(--bg); font-family:var(--sans); }
 .photo-collection{ padding-bottom:96px; }
-.photo-toolbar{ display:flex; justify-content:space-between; align-items:center; gap:16px; border-top:1px solid var(--border); padding:18px 0; font:14px/1.5 var(--sans); color:var(--muted); }
+.photo-toolbar{ display:flex; justify-content:space-between; align-items:center; gap:16px; border-top:1px solid var(--border); padding:18px 0; font:1rem/1.5 var(--sans); color:var(--muted); }
 .photo-sort{ display:flex; align-items:center; gap:20px; }
 .photo-sort button{ border:0; border-bottom:1px solid transparent; padding:5px 0; background:transparent; color:var(--muted); cursor:pointer; font:inherit; }
 .photo-sort button[aria-pressed="true"]{ border-color:var(--text); color:var(--text); }
 .photo-sort button:hover{ color:var(--text); }
 .photo-sort button:focus-visible,.photo-open:focus-visible{ outline:2px solid var(--text); outline-offset:4px; }
-.photo-groups{ display:flex; flex-direction:column; gap:48px; }
-.photo-group-heading{ display:flex; align-items:baseline; justify-content:space-between; padding:10px 0 16px; }
-.photo-group-heading h2{ font:400 24px/1.25 var(--display); letter-spacing:-.025em; }
-.photo-group-heading>span{ color:var(--muted); font:13px var(--data); }
-.photo-grid{ display:flex; flex-direction:column; gap:12px; }
-.photo-row{ display:flex; align-items:flex-start; gap:12px; }
+.photo-groups{ display:flex; flex-direction:column; gap:56px; }
+.photo-group-heading{ display:flex; align-items:baseline; gap:12px; padding:10px 0 20px; }
+.photo-group-heading h2{ font:400 clamp(2rem,2.7vw,2.75rem)/1.1 var(--display); letter-spacing:-.035em; }
+.photo-group-heading>span{ color:var(--muted); font:.9375rem var(--data); align-self:start; margin-top:4px; }
+.photo-grid{ display:flex; flex-direction:column; gap:32px; }
+.photo-row{ display:flex; align-items:flex-start; gap:clamp(14px,1.6vw,24px); }
 .photo-row figure{ position:relative; flex:var(--photo-ratio) 1 0; min-width:0; isolation:isolate; }
 .photo-row-single>figure{ flex:none; width:min(100%,calc(380px * var(--photo-ratio))); }
 .photo-open{ display:block; position:relative; overflow:hidden; width:100%; padding:0; border:0; background:var(--surface); cursor:zoom-in; }
 .photo-open img{ display:block; width:100%; height:auto; transition:transform .65s cubic-bezier(.2,.65,.3,1); }
-.photo-metadata{ position:absolute; bottom:0; left:0; right:0; pointer-events:none; display:flex; flex-direction:column; gap:3px; padding:42px 16px 14px; color:#fff; background:linear-gradient(transparent,rgba(0,0,0,.65)); text-shadow:0 1px 4px rgba(0,0,0,.5); font:10px/1.5 var(--sans); }
-.photo-filename{ overflow:hidden; white-space:nowrap; text-overflow:ellipsis; letter-spacing:.025em; }
-.photo-capture{ color:rgba(255,255,255,.78); }
+.photo-metadata{
+  display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:2px 12px;
+  margin-top:10px; font:.9375rem/1.45 var(--sans);
+}
+.photo-capture{ font-size:.875rem; color:var(--muted); font-variant-numeric:tabular-nums; }
 .photo-capture:empty{ display:none; }
-.photo-settings{ color:rgba(255,255,255,.75); }
 .photo-grid .photo-settings{ display:none; }
 @media(hover:hover) and (pointer:fine){
   .photo-open:hover img{ transform:scale(1.025); }
@@ -50,7 +51,7 @@
 .photo-viewer-position{ display:flex; justify-content:space-between; align-items:baseline; gap:16px; color:var(--faint); font-size:12.5px; font-variant-numeric:tabular-nums; }
 .photo-viewer-position>span:first-child{ text-transform:uppercase; letter-spacing:.14em; }
 .photo-viewer-position strong{ color:var(--text); font-size:28px; font-weight:300; margin-right:4px; letter-spacing:-.04em; }
-.photo-viewer-info h2{ font:400 clamp(25px,2.5vw,36px)/1.15 var(--sans); letter-spacing:-.035em; overflow-wrap:anywhere; margin:40px 0 28px; text-wrap:balance; }
+.photo-viewer-info h2{ font:400 clamp(2rem,2.8vw,2.75rem)/1.05 var(--display); letter-spacing:-.035em; overflow-wrap:anywhere; margin:40px 0 28px; text-wrap:balance; }
 .photo-viewer-note{ font-size:13px; color:var(--muted); margin:-12px 0 28px; }
 .photo-viewer-details{ display:grid; gap:20px; }
 .photo-viewer-sidebar dt{ font:12px/1.5 var(--sans); text-transform:uppercase; letter-spacing:.12em; color:var(--faint); margin-bottom:6px; }
@@ -85,26 +86,22 @@
 @media(max-width:380px){
   .photo-viewer-settings{ grid-template-columns:1fr 1fr; }
 }
-@media(max-width:960px){
-  .photo-metadata{ padding:32px 10px 10px; font-size:9px; }
-}
 @media(max-width:600px){
   .photo-sort{ gap:14px; }
   .photo-sort>span{ display:none; }
   .photo-groups{ gap:32px; }
-  .photo-grid,.photo-row{ gap:12px; }
+  .photo-grid,.photo-row{ gap:28px; }
   .photo-row{ flex-direction:column; }
   .photo-row figure,.photo-row-single>figure{ width:100%; max-width:none; flex:auto; }
-  .photo-metadata{ padding:36px 14px 12px; font-size:10px; }
+  .photo-metadata{ margin-top:8px; }
 }
 @media(prefers-reduced-motion:reduce){
   .photo-open:hover img,.photo-open:focus-visible img{ transform:none; }
 }
 
 
-/* A garage contact sheet: neutral steel, condensed lettering, one red mark. */
+/* Garage contact sheet */
 .mechanic-page{
-  --workshop-display:var(--sans);
   background:var(--bg); color:var(--text); padding-bottom:32px;
 }
 .mechanic-page .photo-toolbar{ padding:18px 0 26px; }
@@ -115,8 +112,8 @@
 .workshop-row:has(>.workshop-entry:only-child){ max-width:65%; }
 .workshop-frame{ position:relative; background:var(--surface); }
 .workshop-caption{ padding-top:14px; }
-.workshop-caption h2{ font:var(--heading-weight) clamp(16px,1.7vw,21px)/1.35 var(--workshop-display); letter-spacing:.015em; }
-.workshop-details{ display:flex; flex-direction:column; gap:3px; margin-top:8px; color:var(--muted); font:10px/1.5 var(--sans); }
+.workshop-caption h2{ font:400 clamp(1.6rem,2.25vw,2.2rem)/1.18 var(--display); letter-spacing:-.025em; text-wrap:balance; }
+.workshop-details{ display:flex; flex-wrap:wrap; gap:3px 12px; margin-top:8px; color:var(--muted); font:.875rem/1.5 var(--sans); }
 .workshop-details .photo-settings{ display:none; }
 @media(max-width:900px){
   .workshop-row{ gap:16px; }
@@ -126,61 +123,41 @@
   .workshop-row{ flex-direction:column; gap:28px; }
   .workshop-row:has(>.workshop-entry:only-child){ max-width:none; }
   .workshop-entry{ width:100%; flex:none; }
-  .workshop-caption h2{ font-size:24px; }
 }
 
-/* Gallery typography follows the selected site family and weight. */
-.photography-page .photo-group-heading h2{ font-weight:var(--body-weight); }
-.photography-page .photo-metadata{ font-size:12px; font-weight:var(--body-weight); }
 .photo-context{ display:flex; align-items:center; flex-wrap:wrap; gap:4px 14px; }
 .photo-daypart{ color:var(--text); }
 .photo-daypart::before{ content:'·'; margin-right:14px; color:var(--muted); }
 @media(max-width:600px){
-  .photo-toolbar{ flex-wrap:wrap; gap:8px 16px; }
+  .photo-toolbar{ flex-wrap:wrap; gap:8px 16px; font-size:.9375rem; }
 }
 
 
 
-.workshop-details .photo-capture{ color:var(--muted); }
-.workshop-details{ font-size:14px; }
-.workshop-caption h2{ text-wrap:balance; }
-@media(max-width:720px){
-  .workshop-caption h2{ font-size:20px; }
-}
 .photo-share{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:18px; }
 .photo-share button{ display:flex; align-items:center; gap:9px; min-height:44px; padding:8px 12px; border:1px solid var(--border-2); border-radius:999px; background:transparent; }
 .photo-share button:hover{ background:var(--surface-2); }
 .photo-share>span{ font:13px/1.4 var(--sans); color:var(--muted); }
 .photo-share input{ width:100%; min-width:0; padding:10px; background:var(--bg); color:var(--text); border:1px solid var(--border-2); border-radius:6px; font:12px var(--sans); }
 
-/* ── Album head: the two album names are the tabs ───────────────────
-   Both albums share this frame exactly. The tagline sits under the tabs and
-   reserves the same number of lines on either page, so nothing below it moves
-   when you switch. */
-.album-head{ padding-block:clamp(48px,6vw,86px) 32px; }
-.album-tabs{ display:flex; align-items:baseline; gap:clamp(18px,3.2vw,44px); }
-.album-tabs h1{ font:inherit; }
-.album-tabs a{
-  display:inline-block; padding-bottom:9px; border-bottom:1px solid transparent; white-space:nowrap;
-  font-family:var(--display); font-weight:400; font-size:clamp(19px,5.45vw,76px); line-height:1.1; letter-spacing:-.055em;
-  color:var(--muted); transition:color .18s,border-color .18s;
-}
-.album-tabs a:hover{ color:var(--text); border-color:var(--border-2); }
-.album-tabs a[aria-current="page"]{ color:var(--text); border-color:var(--accent); }
-.mechanic-page .album-tabs a[aria-current="page"]{ border-color:var(--workshop-red); }
-.album-tabs sup{
-  margin-left:.28em; font:400 clamp(13px,1.5vw,17px)/1 var(--data); letter-spacing:0; vertical-align:top;
-  position:relative; top:.5em; color:var(--muted);
-}
-.album-tabs a:not([aria-current]) sup{ color:inherit; }
-.album-tagline{ margin-top:22px; color:var(--muted); font-size:17px; line-height:1.6; min-height:1.6em; }
+/* The companion album is always one click away, with its own cover print. */
+.album-head{ display:flex; justify-content:space-between; gap:28px; align-items:center; }
 .album-tagline strong{ color:var(--text); font-weight:500; }
-@media(max-width:900px){
-  .album-head{ padding-block:40px 24px; }
-  .album-tabs a{ padding-bottom:6px; }
-  .album-tagline{ min-height:3.2em; }
+.album-head .album-tagline{ max-width:52ch; }
+.album-switch{ display:flex; align-items:center; gap:18px; flex:none; }
+.album-switch img{ display:block; object-fit:cover; }
+.album-switch small{ display:block; color:var(--muted); font-size:.875rem; }
+.album-switch span span{ margin-left:5px; }
+.album-switch:hover{ color:var(--accent); }
+@media(max-width:880px){
+  .album-head{ flex-direction:column; align-items:start; gap:20px; }
+  .album-head .album-tagline{ margin-top:14px; }
+  .album-switch{ gap:12px; }
+  .album-switch img{ width:70px; height:50px; }
 }
-@media(max-width:480px){ .album-tagline{ min-height:4.8em; } }
+@media(max-width:460px){
+  .album-head h1{ font-size:13.6vw; }
+}
 
 /* ── Likes (Photography only) ───────────────────────────────────────
    On a thumbnail the button sits in the corner, apart from the control that

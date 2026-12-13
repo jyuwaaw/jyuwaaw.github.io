@@ -18,6 +18,10 @@ export function startCoverSlideshow(root: HTMLElement) {
   const count = controls.querySelector<HTMLElement>('[data-current]')!;
   const announcement = controls.querySelector<HTMLElement>('[data-announcement]')!;
   const play = controls.querySelector<HTMLButtonElement>('[data-play]')!;
+  const progress = play.querySelector<SVGCircleElement>('[data-progress]')!;
+  const interval = 7000;
+  const strip = root.querySelector<HTMLElement>('.proofs')!;
+  const thumbnails = Array.from(strip.querySelectorAll('button'));
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let playing = !motion.matches;
   let visible = false;
@@ -26,6 +30,7 @@ export function startCoverSlideshow(root: HTMLElement) {
   let target = 0;
   let request = 0;
   let timer: number | undefined;
+  let sweep: Animation | undefined;
 
   function canAutoplay() {
     return playing && visible && !document.hidden && !pointerOverPhoto && document.activeElement !== frame;
@@ -33,8 +38,10 @@ export function startCoverSlideshow(root: HTMLElement) {
 
   function schedule() {
     window.clearTimeout(timer);
+    sweep?.cancel();
     if (canAutoplay()) {
-      timer = window.setTimeout(() => advance(1, false), 7000);
+      if (!motion.matches) sweep = progress.animate([{ strokeDashoffset: '1' }, { strokeDashoffset: '0' }], interval);
+      timer = window.setTimeout(() => show(target + 1, false), interval);
     }
   }
 
@@ -46,10 +53,10 @@ export function startCoverSlideshow(root: HTMLElement) {
     schedule();
   }
 
-  async function advance(step: number, manual: boolean) {
+  async function show(index: number, manual: boolean) {
     window.clearTimeout(timer);
     const revision = ++request;
-    target = (target + step + slides.length) % slides.length;
+    target = (index + slides.length) % slides.length;
     const slide = slides[target];
     const incoming = new Image();
     incoming.src = slide.src;
@@ -88,14 +95,24 @@ export function startCoverSlideshow(root: HTMLElement) {
     date.dateTime = slide.date;
     date.textContent = slide.dateLabel;
     date.hidden = !slide.date;
+    thumbnails[current].setAttribute('aria-pressed', 'false');
     current = target;
-    count.textContent = String(current + 1);
+    const selected = thumbnails[current];
+    selected.setAttribute('aria-pressed', 'true');
+    // Keep the current print visible on a narrow strip without scrolling the page.
+    const bounds = strip.getBoundingClientRect();
+    const thumb = selected.getBoundingClientRect();
+    if (thumb.left < bounds.left + 4 || thumb.right > bounds.right - 4) {
+      strip.scrollLeft += thumb.left - bounds.left - (bounds.width - thumb.width) / 2;
+    }
+    count.textContent = String(current + 1).padStart(2, '0');
     if (manual) announcement.textContent = 'Photograph ' + (current + 1) + ' of ' + slides.length + '. ' + slide.alt;
     schedule();
   }
 
-  controls.querySelector('[data-prev]')!.addEventListener('click', () => advance(-1, true));
-  controls.querySelector('[data-next]')!.addEventListener('click', () => advance(1, true));
+  thumbnails.forEach((button, index) => button.addEventListener('click', () => show(index, true)));
+  controls.querySelector('[data-prev]')!.addEventListener('click', () => show(target - 1, true));
+  controls.querySelector('[data-next]')!.addEventListener('click', () => show(target + 1, true));
   play.addEventListener('click', () => { playing = !playing; updatePlayback(); });
   motion.addEventListener('change', () => { playing = !motion.matches; updatePlayback(); });
   document.addEventListener('visibilitychange', schedule);
@@ -127,7 +144,7 @@ export function startCoverSlideshow(root: HTMLElement) {
     touch = undefined;
     if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
     lastSwipe = performance.now();
-    advance(dx < 0 ? 1 : -1, true);
+    show(target + (dx < 0 ? 1 : -1), true);
   }, {passive:true});
   frame.addEventListener('click', event => {
     if (event.detail && performance.now() - lastSwipe < 500) event.preventDefault();

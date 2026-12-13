@@ -1,6 +1,8 @@
 ---
 import type { getPhotographs } from '@/lib/photography.js';
 import { photoDisplayName } from '@/lib/gallery-metadata.mjs';
+import { join } from 'node:path';
+import sharp from 'sharp';
 
 interface Props { photos: Awaited<ReturnType<typeof getPhotographs>> }
 const { photos } = Astro.props;
@@ -16,6 +18,13 @@ const slides = photos.map(photo => ({
 }));
 const first = slides[0];
 const multiple = slides.length > 1;
+// Make the contact strip from the published previews at build time. The browser
+// only needs a full-size photograph when it is shown in the main frame.
+const thumbnails = multiple ? await Promise.all(slides.map(async slide => {
+  const image = await sharp(join('public', slide.src))
+    .resize({ width: 180, withoutEnlargement: true }).webp({ quality: 74 }).toBuffer();
+  return 'data:image/webp;base64,' + image.toString('base64');
+})) : [];
 ---
 <section class="cover-print" aria-label="Selected photographs" data-slides={multiple ? JSON.stringify(slides) : undefined}>
   <figure>
@@ -25,6 +34,10 @@ const multiple = slides.length > 1;
     <figcaption>
       <div class="caption-space">
         <div class="print-caption">
+          <svg class="aperture" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+            <circle cx="12" cy="12" r="10"/>
+            {Array.from({ length: 6 }, (_, i) => <path d="M2.8 8.1 H14.25" transform={`rotate(${i * 60} 12 12)`} />)}
+          </svg>
           <span data-caption hidden={!first.caption}>{first.caption}</span>
           <time datetime={first.date || undefined} hidden={!first.date}>{first.dateLabel}</time>
         </div>
@@ -35,43 +48,108 @@ const multiple = slides.length > 1;
       </div>
       {multiple && <div class="print-controls" role="group" aria-label="Slideshow controls" hidden>
         <button type="button" data-play aria-label="Pause slideshow" title="Pause slideshow">
-          <span data-pause-icon aria-hidden="true">Ⅱ</span><span data-play-icon aria-hidden="true" hidden>▷</span>
+          <svg aria-hidden="true" class="timer" width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor">
+            <circle cx="15" cy="15" r="14" opacity=".18"/>
+            <circle cx="15" cy="15" r="14" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-progress />
+          </svg>
+          <span data-pause-icon aria-hidden="true"></span><span data-play-icon aria-hidden="true" hidden></span>
         </button>
-        <button type="button" data-prev aria-label="Previous photograph" title="Previous photograph"><span aria-hidden="true">←</span></button>
-        <span class="print-count" aria-hidden="true"><span data-current>1</span> / {slides.length}</span>
-        <button type="button" data-next aria-label="Next photograph" title="Next photograph"><span aria-hidden="true">→</span></button>
+        <button type="button" data-prev aria-label="Previous photograph" title="Previous photograph"><span class="arrow" aria-hidden="true"></span></button>
+        <span class="print-count" aria-hidden="true"><span data-current>01</span> / {String(slides.length).padStart(2,'0')}</span>
+        <button type="button" data-next aria-label="Next photograph" title="Next photograph"><span class="arrow" aria-hidden="true"></span></button>
         <span data-announcement class="sr-only" role="status"></span>
       </div>}
     </figcaption>
   </figure>
+  {multiple && <div class="proofs" role="group" aria-label="Choose a cover photograph" style={{'--prints': slides.length}}>
+    {slides.map((slide, index) => (
+      <button type="button" aria-label={`Photograph ${index + 1}: ${slide.alt}`} aria-pressed={index === 0}>
+        <img src={thumbnails[index]} alt="" width="180" height="120" style={{ objectPosition:slide.position }} />
+      </button>
+    ))}
+  </div>}
 </section>
 <script>
   import { startCoverSlideshow } from '../scripts/cover-slideshow';
   document.querySelectorAll<HTMLElement>('.cover-print[data-slides]').forEach(startCoverSlideshow);
 </script>
 <style>
-  .cover-print{grid-column:2;grid-row:1/4;min-width:0}
-  .print-image{display:block;position:relative;aspect-ratio:3/2;overflow:hidden;background:var(--surface-2);touch-action:pan-y pinch-zoom}
-  .print-image img{width:100%;height:100%;display:block;object-fit:cover}
-  figcaption{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;min-height:var(--caption-gap);font-size:14px;line-height:1.4;color:var(--muted)}
-  [data-slides] figcaption{min-height:44px}
-  .caption-space{flex:1;min-width:0;display:grid}
-  .print-caption{grid-area:1/1;align-self:center;display:flex;align-items:baseline;flex-wrap:wrap;gap:0 12px;padding:5px 0;min-width:0;overflow-wrap:anywhere}
-  .print-caption time,.date-label{white-space:nowrap}
+  .cover-print{ min-width:0; container-type:inline-size; }
+  .print-image{
+    display:block; position:relative; aspect-ratio:3/2; overflow:hidden;
+    background:var(--surface-2); touch-action:pan-y pinch-zoom;
+  }
+  .print-image img{ width:100%; height:100%; display:block; object-fit:cover; }
+  figcaption{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    min-height:clamp(52px,8.4cqw,70px); font-size:.9375rem; line-height:1.35;
+  }
+  .caption-space{ flex:1; min-width:0; display:grid; position:relative; padding-left:28px; }
+  .aperture{ position:absolute; left:0; top:50%; transform:translateY(-50%); }
+  .print-caption:has([data-caption][hidden] + time[hidden]) .aperture{ display:none; }
+  .print-caption{
+    grid-area:1/1; align-self:center; display:flex; align-items:baseline;
+    flex-wrap:wrap; gap:1px 15px; padding-block:5px; min-width:0; overflow-wrap:anywhere;
+  }
+  .print-caption time,.date-label{ color:var(--muted); font-size:.875rem; white-space:nowrap; }
   /* The longest caption sets the height for the whole sequence at this width. */
-  .caption-measure{visibility:hidden;pointer-events:none}
-  .print-controls{display:flex;align-items:center;flex:none}
-  .print-controls button{display:grid;place-items:center;min-width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--muted);line-height:1;cursor:pointer}
-  .print-controls button:hover,.print-controls button:focus-visible{color:var(--text)}
-  .print-controls button:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
-  .print-controls button span{font-size:18px}
-  [data-play]{margin-right:3px}
-  .print-count{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
-  @media(max-width:599px),(max-width:760px) and (orientation:portrait){
-    .cover-print{grid-column:1;grid-row:3}
-    figcaption{font-size:13px}
+  .caption-measure{ visibility:hidden; pointer-events:none; }
+  .print-controls{ display:flex; align-items:center; flex:none; margin-right:-12px; gap:3px; }
+  .print-controls button{
+    display:grid; place-items:center; width:44px; height:44px;
+    border:0; background:transparent; line-height:1; cursor:pointer;
+  }
+  .print-controls button:is(:hover,:focus-visible){ color:var(--accent); }
+  .print-controls button:focus-visible{ outline:2px solid var(--accent); outline-offset:-4px; }
+  .timer{ grid-area:1/1; rotate:-90deg; }
+  [data-pause-icon],[data-play-icon]{ grid-area:1/1; }
+  [data-pause-icon]{ width:9px; height:12px; border-inline:2px solid; }
+  [data-play-icon]{ margin-left:2px; border:5px solid transparent; border-left:8px solid currentColor; border-right:0; }
+  .arrow{ position:relative; width:19px; height:1.25px; background:currentColor; transition:translate .2s; }
+  .arrow::after{
+    content:""; position:absolute; right:0; top:50%; width:8px; height:8px;
+    border-top:1.25px solid; border-right:1.25px solid; transform:translateY(-50%) rotate(45deg);
+  }
+  [data-prev] .arrow{ transform:rotate(180deg); }
+  [data-prev]:hover .arrow{ translate:-3px; }
+  [data-next]:hover .arrow{ translate:3px; }
+  .print-count{ font-size:.875rem; font-variant-numeric:tabular-nums; white-space:nowrap; color:var(--muted); word-spacing:.2em; }
+  [data-current]{ color:var(--text); }
+  .proofs{
+    --space:clamp(9px,1.9cqw,16px);
+    display:flex; gap:var(--space); margin:-5px; padding:5px;
+    overflow-x:auto; overscroll-behavior-inline:contain; scrollbar-width:none;
+  }
+  .proofs button{
+    position:relative; flex:none; width:clamp(44px,calc((100% + var(--space)) / var(--prints) - var(--space)),106px);
+    min-height:40px; border:0; background:none; cursor:pointer;
+  }
+  .proofs img{
+    display:block; width:100%; height:auto; aspect-ratio:3/2; object-fit:cover;
+    opacity:.76; transition:opacity .25s;
+  }
+  .proofs button:is([aria-pressed=true],:hover,:focus-visible) img{ opacity:1; }
+  .proofs [aria-pressed=true] img{ outline:1px solid var(--text); outline-offset:3px; }
+  .cover-print:has(.print-controls[hidden]) .proofs{ visibility:hidden; }
+  @media (scripting:none){ .proofs{ display:none; } }
+  @container (max-width:560px){
+    figcaption{ gap:6px; font-size:.875rem; min-height:60px; }
+    .print-caption{ flex-direction:column; justify-content:center; }
+    .print-caption time,.date-label{ font-size:.8125rem; }
+    .print-controls{ gap:0; }
+    .print-count{ word-spacing:0; }
+    .caption-space{ padding-left:23px; }
+    .aperture{ width:15px; }
+  }
+  @container (max-width:475px){
+    .proofs button{ width:55px; }
+  }
+  @container (max-width:380px){
+    .aperture{ display:none; }
+    .caption-space{ padding-left:0; }
+    .print-controls button{ width:39px; }
   }
   @media(max-width:600px) and (orientation:portrait){
-    .print-image{aspect-ratio:4/5}
+    .print-image{ aspect-ratio:4/5; }
   }
 </style>

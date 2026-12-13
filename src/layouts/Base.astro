@@ -37,6 +37,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <link rel="alternate" type="application/rss+xml" title={site.name} href="/rss.xml" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-icon.png" />
     <meta name="theme-color" content={THEME_COLORS.light} media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content={THEME_COLORS.dark} media="(prefers-color-scheme: dark)" />
@@ -47,7 +48,10 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={new URL(shareImage ?? site.avatar, Astro.site)} />
     <meta name="twitter:card" content={shareImage ? 'summary_large_image' : 'summary'} />
-    {faces.map(face => <Font cssVariable={`--font-${face.id}`} preload={proof ? false : [{ weight: 400, style: 'normal' }]} />)}
+    {faces.map(face => <Font cssVariable={`--font-${face.id}`} preload={proof ? false : [
+      { weight: 400, style: 'normal' },
+      ...(face.id === 'cormorant' ? [{ weight: 400, style: 'italic' as const }] : []),
+    ]} />)}
     {proof && <script is:inline define:vars={{ ids: typefaces.map(face => face.id) }}>
       const query = new URL(location.href).searchParams.get('type');
       let selected = query;
@@ -60,7 +64,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <script is:inline set:html={appearanceScript} />
     <slot name="head" />
   </head>
-  <body>
+  <body id="top">
     {proof && <TypeProof />}
     <Header />
     <main><slot /></main>

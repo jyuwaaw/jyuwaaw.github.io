@@ -4,7 +4,7 @@ const year = new Date().getFullYear();
 ---
 <footer class="site-footer">
   <div class="wrap foot">
-    <span>{site.name} · © {year}</span>
+    <a class="foot-home" href="/">© {year} {site.name}</a>
     <ul>
       <li><a href={site.github}>GitHub</a></li>
       <li><a href={site.linkedin}>LinkedIn</a></li>
@@ -12,5 +12,6 @@ const year = new Date().getFullYear();
       <li><a href={`mailto:${site.email}`}>Email</a></li>
       <li><a href="/rss.xml">RSS</a></li>
     </ul>
+    <a class="foot-back" href="#top" aria-label="Back to top">↑</a>
   </div>
 </footer>

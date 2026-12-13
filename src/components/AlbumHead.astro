@@ -1,30 +1,27 @@
 ---
-// Shared head for the two photo albums. The album names are the tabs, set in
-// the display face, so switching between them is the most visible thing here
-// and both pages keep the same frame.
 import { getPhotographs } from '@/lib/photography.js';
 import garageCaptions from '@/lib/mechanic.json';
+import { albumCovers } from '../data/site';
 
 interface Props { current: 'photography' | 'mechanic' }
 const { current } = Astro.props;
-const albums = [
-  { id: 'photography', label: 'Photography', href: '/photography/', count: (await getPhotographs()).length },
-  {
-    id: 'mechanic', label: 'Benji’s Garage', href: '/mechanic/',
-    count: (await getPhotographs({ folder: 'Mechanic', captions: garageCaptions })).length,
-  },
-];
+const gallery = current === 'photography';
+const other = gallery
+  ? { label: 'Benji’s Garage', href: '/mechanic/', photos: await getPhotographs({ folder:'Mechanic', captions:garageCaptions }),
+      cover: albumCovers.mechanic }
+  : { label: 'Photography', href: '/photography/', photos: await getPhotographs(), cover: albumCovers.photography };
+const preview = other.photos.find(photo => photo.id === other.cover) ?? other.photos[0];
 ---
-<section class="album-head wrap">
-  <nav class="album-tabs" aria-label="Photo albums">
-    {albums.map((album) => {
-      const link = (
-        <a href={album.href} aria-current={album.id === current ? 'page' : undefined}>
-          {album.label}<sup aria-label={`${album.count} photographs`}>{album.count}</sup>
-        </a>
-      );
-      return album.id === current ? <h1>{link}</h1> : link;
-    })}
-  </nav>
-  <p class="album-tagline"><slot /></p>
+<section class="album-head page-head wrap">
+  <div>
+    <h1 class="display">{gallery ? 'Photography' : <>Benji’s <i>Garage</i></>}</h1>
+    <p class="album-tagline lede"><slot /></p>
+  </div>
+  <a class="album-switch" href={other.href}>
+    {preview && <img src={preview.src} alt="" width="98" height="72" />}
+    <div>
+      <span>{other.label} <span aria-hidden="true">↗</span></span>
+      <small>{other.photos.length} photographs</small>
+    </div>
+  </a>
 </section>

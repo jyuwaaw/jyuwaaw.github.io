@@ -1,0 +1,64 @@
+---
+interface Props { kind: 'silicon' | 'agents' | 'play' }
+const { kind } = Astro.props;
+const rows = Array.from({ length: 8 }, (_, index) => 12 + index * 14);
+const pads = Array.from({ length: 28 }, (_, index) => 6 + index * 4.6);
+---
+{kind === 'silicon' && (
+  <svg class="study silicon" aria-hidden="true" viewBox="0 0 300 230" fill="none" stroke="currentColor" stroke-width=".9">
+    <defs>
+      <pattern width="6" height="6" patternUnits="userSpaceOnUse" id="pads">
+        <circle cx="3" cy="3" r="1" fill="currentColor" stroke="none" />
+      </pattern>
+      <pattern width="14" height="14" patternUnits="userSpaceOnUse" id="cell">
+        <rect x="1" y="1" width="12" height="12" />
+        <path d="M3 3H11V6H3ZM3 8H8V11H3ZM10 8H11V11H10Z" fill="currentColor" stroke="none" />
+      </pattern>
+    </defs>
+    <path d="M31 77V155 M269 77V155 M150 141V219" stroke-dasharray="2 4" opacity=".65" />
+    <g transform="matrix(.875 .47 -.875 .47 150 86)">
+      <rect width="136" height="136" fill="var(--surface-2)" />
+      <rect x="5" y="5" width="126" height="126" fill="url(#pads)" />
+    </g>
+    <g transform="matrix(.875 .47 -.875 .47 150 52)">
+      <rect width="136" height="136" fill="var(--surface-2)" />
+      <rect x="17" y="17" width="102" height="102" />
+      {pads.map(p => <path d={`M${p} 1v12 M${p} 123v12 M1 ${p}h12 M123 ${p}h12`} />)}
+      {rows.map(p => <path d={`M${p} 17l9 10 H110 M17 ${p}l10 9 V110`} stroke-width=".6" />)}
+    </g>
+    <g class="die">
+      <path d="M31 78 L150 142 269 78 V85 L150 149 31 85Z" fill="currentColor" />
+      <g transform="matrix(.875 .47 -.875 .47 150 14)">
+        <rect width="136" height="136" fill="var(--surface-2)" />
+        <rect x="5" y="5" width="126" height="126" />
+        <rect x="12" y="12" width="112" height="112" fill="url(#cell)" />
+        <rect x="48" y="48" width="40" height="40" fill="var(--surface-2)" />
+        <rect x="52" y="52" width="32" height="32" />
+        {Array.from({ length: 9 }, (_, i) => <path d={`M56 ${56 + i * 3}h24`} />)}
+      </g>
+    </g>
+  </svg>
+)}
+{kind === 'agents' && (
+  <svg class="study agents" aria-hidden="true" viewBox="0 0 300 230" fill="none" stroke="currentColor" stroke-width=".9">
+    <g transform="translate(150 115) rotate(-22) scale(.93)">
+      {Array.from({ length: 56 }, (_, i) => {
+        const angle = 2 * Math.PI * i / 56;
+        return <ellipse cx={63 * Math.sin(angle)} cy={20 * Math.sin(2 * angle)}
+          rx="66" ry="38" transform={`rotate(${60 * Math.cos(angle)})`} />;
+      })}
+    </g>
+  </svg>
+)}
+<style>
+  .study{
+    position:absolute; width:45%; top:50%; right:1.5%; translate:0 -50%;
+    color:var(--accent); pointer-events:none;
+  }
+  .die{ transition:translate .55s cubic-bezier(.2,.75,.2,1); }
+  .agents{ transition:rotate .7s ease; }
+  @media (hover:hover) and (prefers-reduced-motion:no-preference){
+    :global(a:hover) .die{ translate:0 -8px; }
+    :global(a:hover) .agents{ rotate:10deg; }
+  }
+</style>

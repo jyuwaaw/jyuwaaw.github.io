@@ -16,6 +16,11 @@ export const site = {
   arxiv: 'https://arxiv.org/abs/2411.18065',
 };
 
+export const albumCovers = {
+  photography: 'BJW03759.jpg',
+  mechanic: '16DA1953-B47B-4FE8-A42A-BAE56681C434.jpg',
+};
+
 export const links = [
   { label: 'Email', href: `mailto:${site.email}` },
   { label: 'GitHub', href: site.github },

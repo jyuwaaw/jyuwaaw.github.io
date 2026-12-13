@@ -4,9 +4,9 @@ import ToyCard from '../../components/ToyCard.astro';
 import { toys } from '@/lib/toys.mjs';
 ---
 <Base title="Play" description="Small things that run in your browser.">
-  <section class="page-head wrap">
+  <section class="page-head wrap index-head">
     <h1 class="display">Play</h1>
-    <p class="lede">Small things that run in your browser. Nothing to install, nothing to sign up for.</p>
+    <p class="lede">Small things you can try in your browser.</p>
   </section>
   <section class="wrap toy-list" aria-label="Toys">
     {toys.map((toy) => <ToyCard toy={toy} eager />)}

@@ -2,12 +2,13 @@
 import { CATEGORY_LABELS, fmtDate, postUrl, type Post } from '../lib/posts';
 interface Props { posts: Post[]; variant?: 'essay' | 'note'; showMeta?: boolean }
 const { posts, variant = 'note', showMeta = false } = Astro.props;
+const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 ---
 <ul class="list">
   {posts.map((post) => (
     <li>
       <a class={`entry entry-${variant}`} href={postUrl(post)}>
-        <time datetime={fmtDate(post.data.date)}>{fmtDate(post.data.date)}</time>
+        <time datetime={fmtDate(post.data.date)}>{date.format(post.data.date)}</time>
         <div>
           <h3>{post.data.title}</h3>
           {post.data.excerpt && <p>{post.data.excerpt}</p>}

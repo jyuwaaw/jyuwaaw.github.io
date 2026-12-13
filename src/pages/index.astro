@@ -4,6 +4,7 @@ import Waveform from '../components/Waveform.astro';
 import PostList from '../components/PostList.astro';
 import { site, links } from '../data/site';
 import { featuredProjects, SHELVES } from '../data/projects';
+import WorkStudy from '../components/WorkStudy.astro';
 import { getPosts } from '../lib/posts';
 import ToyCard from '../components/ToyCard.astro';
 import { toys } from '@/lib/toys.mjs';
@@ -29,35 +30,36 @@ const work = ['silicon', 'agents'].map(id => ({
 <Base>
   <section class="cover wrap" aria-labelledby="cover-name">
     <div class:list={['jacket', { 'with-art': covers.length > 0 }]}>
-      <p class="cover-role">{site.role}</p>
-      <h1 id="cover-name">Benji Huang</h1>
-      <div class="cover-note">
+      <div class="introduction">
+        <p class="eyebrow cover-role">{site.role}</p>
+        <h1 id="cover-name">Benji <i>Huang</i></h1>
         <p class="cover-intro">I used to make chips run AI.<br />Now I make AI run tools.</p>
         <nav class="cover-links" aria-label="Introduction">
-          <a href="#projects-title">Selected projects ↓</a>
-          <a href="/about/">About me →</a>
+          <a class="cover-work" href="#projects-title">Selected projects <span aria-hidden="true">↓</span></a>
+          <a class="cover-about" href="/about/">About me <span aria-hidden="true">↗</span></a>
         </nav>
       </div>
       {covers.length > 0 && <CoverPrint photos={covers} />}
     </div>
   </section>
 
-  <section class="band wrap row" aria-labelledby="projects-title">
-    <div>
-      <h2 class="section-title" id="projects-title">Selected projects</h2>
-      <a class="more" href="/projects/">All projects →</a>
+  <section class="band wrap selected" aria-labelledby="projects-title">
+    <div class="section-head">
+      <h2 class="section-title" id="projects-title">Selected <i>projects</i></h2>
+      <a class="more" href="/projects/">All projects <span aria-hidden="true">↗</span></a>
     </div>
     <div class="work-shelves">
       {work.map(shelf => (
         <section class="work-shelf">
-          <h3 class="discipline">{shelf.label}</h3>
+          <h3 class="eyebrow">{shelf.label}</h3>
           <ul role="list">
             {shelf.projects.map((project, index) => (
               <li>
                 <a href={project.href} target="_blank" rel="noopener noreferrer">
-                  <span>{project.title.split(' — ')[0]}</span><span class="work-arrow" aria-hidden="true">↗</span>
+                  {index === 0 && <WorkStudy kind={project.shelf} />}
+                  <span class="work-name">{project.title.split(' — ')[0]} <span class="work-arrow" aria-hidden="true">↗</span></span>
+                  {index === 0 && <p>{project.title.split(' — ')[1]}</p>}
                 </a>
-                {index === 0 && <p>{project.title.split(' — ')[1]}</p>}
               </li>
             ))}
           </ul>
@@ -67,12 +69,12 @@ const work = ['silicon', 'agents'].map(id => ({
   </section>
 
   {posts.length > 0 && (
-    <section class="band wrap row" aria-labelledby="writing-title">
-      <h2 class="section-title" id="writing-title">Latest writing</h2>
-      <div>
-        <PostList posts={posts} variant="essay" />
-        <a class="more" href="/blog/">All writing →</a>
+    <section class="band wrap writing" aria-labelledby="writing-title">
+      <div class="section-head">
+        <h2 class="section-title" id="writing-title">Latest <i>writing</i></h2>
+        <a class="more" href="/blog/">All writing <span aria-hidden="true">↗</span></a>
       </div>
+      <PostList posts={posts} variant="essay" />
     </section>
   )}
 
@@ -80,17 +82,17 @@ const work = ['silicon', 'agents'].map(id => ({
   <HomeFilms />
 
   {toys.length > 0 && (
-    <section class="band wrap row" aria-labelledby="play-title">
-      <h2 class="section-title" id="play-title">Play</h2>
-      <div>
-        <div class="toy-list">{toys.slice(0, 2).map((toy) => <ToyCard toy={toy} level={3} />)}</div>
-        {toys.length > 2 && <a class="more" href="/play/">All toys →</a>}
+    <section class="band wrap" aria-labelledby="play-title">
+      <div class="section-head">
+        <h2 class="section-title" id="play-title">Play</h2>
+        {toys.length > 2 && <a class="more" href="/play/">All toys <span aria-hidden="true">↗</span></a>}
       </div>
+      <div class="toy-list">{toys.slice(0, 2).map((toy) => <ToyCard toy={toy} level={3} />)}</div>
     </section>
   )}
 
   <section class="band wrap row" aria-labelledby="path-title">
-    <h2 class="section-title" id="path-title">Path so far</h2>
+    <h2 class="section-title" id="path-title">Path <i>so far</i></h2>
     <div class="path-summary">
       <p class="lede">
         At UC Irvine I designed and verified arithmetic units for AI accelerators.
@@ -109,57 +111,99 @@ const work = ['silicon', 'agents'].map(id => ({
 </Base>
 
 <style>
-  .cover{ padding-block:clamp(30px,4.5vw,72px) clamp(40px,5.2vw,82px); }
-  .jacket{
-    --edge:35%; --caption-gap:36px;
-    display:grid; grid-template-columns:var(--edge) minmax(0,1fr);
-    grid-template-rows:1fr auto 1fr; isolation:isolate;
-  }
-  .cover-role{ grid-column:1; grid-row:1; align-self:end; padding-bottom:clamp(14px,2vw,32px); padding-right:18px; color:var(--muted); font-size:clamp(15px,1.4vw,20px); line-height:1.3; }
+  .cover{ padding-block:clamp(26px,2.75vw,48px) clamp(48px,4.8vw,76px); }
+  .with-art{ display:grid; grid-template-columns:39% minmax(0,1fr); align-items:center; }
+  .introduction{ padding-bottom:1.5vw; }
+  .cover-role{ display:flex; gap:14px; align-items:center; color:var(--muted); }
+  .cover-role::before{ content:""; width:clamp(20px,2.55vw,42px); height:1px; background:currentColor; }
   .jacket h1{
-    z-index:1; grid-column:1/-1; grid-row:2; width:100%; align-self:center;
-    font:var(--cover-weight,400) clamp(90px,10.6vw,160px)/1.24 var(--display); letter-spacing:-.055em; word-spacing:.045em; white-space:nowrap; pointer-events:none;
+    margin:.18em 0 .35em -.035em;
+    font:var(--cover-weight,400) min(11.25vw,180px)/.82 var(--display);
+    letter-spacing:-.058em;
   }
-  .with-art h1{
-    background-image:linear-gradient(90deg,var(--text) var(--edge),#fff var(--edge));
-    background-clip:text; -webkit-background-clip:text; color:transparent;
+  .with-art h1 i{ display:block; padding-left:.315em; letter-spacing:-.06em; }
+  .cover-intro{ font-size:clamp(1.19rem,1.58vw,1.6rem); line-height:1.37; letter-spacing:-.012em; }
+  .cover-links{ display:flex; align-items:center; flex-wrap:wrap; gap:6px clamp(20px,2vw,34px); margin-top:clamp(22px,2vw,35px); }
+  .cover-links a{ display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:46px; }
+  .cover-work{
+    background:var(--text); color:var(--bg); font-weight:500;
+    border-radius:30px; padding:8px 21px; transition:background .25s,color .25s;
   }
-  .cover-note{ grid-column:1; grid-row:3; padding:clamp(16px,1.7vw,28px) 16px var(--caption-gap) 0; }
-  .cover-intro{ font-size:clamp(18px,1.55vw,23px); line-height:1.32; }
-  .cover-links{ display:flex; flex-wrap:wrap; gap:4px 22px; margin-top:17px; }
-  .cover-links a{ font-size:15px; padding-block:4px; text-decoration:underline; text-decoration-color:var(--border-2); text-underline-offset:4px; }
-  .cover-links a:hover{ color:var(--accent); text-decoration-color:currentColor; }
-  .discipline{ font:500 15px/1.4 var(--sans); color:var(--muted); }
-  .work-shelves{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gap); }
-  .work-shelf li{ border-top:1px solid var(--border); padding-block:12px; }
-  .work-shelf li:first-child{ border:0; padding-block:14px 20px; }
-  .work-shelf a{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:15px; line-height:1.4; }
+  .cover-work:hover{ background:var(--accent); color:var(--on-accent); }
+  .cover-links span,.work-arrow{ transition:transform .22s; }
+  .cover-work:hover span{ transform:translateY(3px); }
+  .cover-about:hover{ color:var(--accent); }
+  .cover-about:hover span,.work-shelf a:hover .work-arrow{ transform:translate(2px,-2px); }
+
+  .selected{ padding-top:clamp(38px,3.3vw,54px); }
+  .work-shelves{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(24px,2.8vw,48px); }
+  .work-shelf{ position:relative; min-width:0; container-type:inline-size; }
+  .work-shelf h3{ position:absolute; left:5%; top:clamp(18px,2.1vw,34px); z-index:1; pointer-events:none; }
+  .work-shelf li+li{ border-bottom:1px solid var(--border); }
+  .work-shelf a{ display:block; padding-block:16px; }
   .work-shelf a:hover{ color:var(--accent); }
-  .work-shelf li:first-child a{ font:400 clamp(30px,2.8vw,42px)/1.15 var(--display); letter-spacing:-.045em; }
-  .work-shelf li p{ margin-top:7px; font-size:15px; line-height:1.45; color:var(--muted); }
-  .work-arrow{ font:400 16px/1 var(--sans); color:var(--muted); }
-  .section-title{ scroll-margin-top:110px; }
+  .work-name{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; font-size:1.125rem; line-height:1.4; }
+  .work-arrow{ font:400 1.1rem/1 var(--sans); color:var(--muted); }
+  .work-shelf li:first-child a{
+    display:flex; flex-direction:column; justify-content:end; position:relative;
+    min-height:clamp(230px,19vw,320px); padding:68px 5% clamp(24px,2.4vw,40px);
+    background:var(--surface-2); overflow:hidden;
+  }
+  .work-shelf li:first-child .work-name{
+    font:400 clamp(1.48rem,8.1cqw,3.5rem)/1.1 var(--display); letter-spacing:-.045em;
+    width:fit-content; position:relative; gap:1.65cqw;
+  }
+  .work-shelf li:first-child .work-arrow{ align-self:start; margin-top:.4em; font-size:clamp(.85rem,3cqw,1.15rem); }
+  .work-shelf li p{ max-width:50%; min-height:2.7em; margin-top:8px; line-height:1.35; color:var(--body-text); text-wrap:balance; }
+  .writing :global(.entry){ grid-template-columns:14% minmax(0,1fr); }
+  .writing :global(.entry > div){ display:grid; grid-template-columns:1.15fr 1fr; align-items:baseline; gap:var(--gap); }
+  .writing :global(.entry p){ margin:0; }
   .path-summary{ min-width:0; }
   .path-summary > :global(.wave){ margin-block:32px; }
-  @media (max-width:599px),(max-width:760px) and (orientation:portrait){
-    .jacket{ grid-template-columns:1fr; grid-template-rows:repeat(4,auto); }
-    .cover{ padding-block:27px 36px; }
-    .cover-role{ grid-row:1; padding:0; font-size:16px; }
-    .jacket h1{ grid-column:1; grid-row:2; font-size:clamp(52px,14vw,92px); line-height:1.18; margin-top:5px; }
-    .with-art h1{ transform:translateY(34%); background-image:linear-gradient(180deg,var(--text) 66%,#fff 66%); }
-    .cover-note{ grid-row:4; padding:20px 0 0; }
-    .cover-links{ margin-top:10px; }
+
+  @media (max-width:1100px){
+    .cover-role{ font-size:.8125rem; letter-spacing:.08em; gap:10px; }
+    .cover-links{ gap:18px; }
+    .cover-links a{ font-size:.9375rem; gap:7px; }
+    .cover-work{ padding-inline:17px; }
   }
-  @media (min-width:600px) and (max-height:500px) and (orientation:landscape){
-    .cover{padding-block:12px 24px}
-    .jacket h1{font-size:clamp(64px,10vw,96px);line-height:1.12}
-    .cover-note{padding:8px 12px 0 0}
-    .cover-links{gap:2px 12px;margin-top:5px}
+  @media (max-width:950px){
+    .writing :global(.entry > div){ display:block; }
+    .writing :global(.entry p){ margin-top:9px; }
   }
-  @media (forced-colors:active){
-    .with-art h1{ background:Canvas; color:CanvasText; width:max-content; }
+  @media (min-width:761px) and (max-width:950px){
+    .cover-role{ display:block; letter-spacing:.055em; }
+    .cover-role::before{ display:none; }
+    .cover-work{ padding-inline:13px; }
+    .cover-links{ gap:12px; }
+    .cover-links a{ min-height:42px; }
+    .jacket h1{ margin-top:.23em; margin-bottom:.43em; }
   }
-  @media (max-width:540px){
-    .work-shelves{ grid-template-columns:1fr; gap:28px; }
+  @media (max-width:760px){
+    .with-art{ grid-template-columns:minmax(0,1fr); gap:28px; }
+    .introduction{ padding-bottom:0; }
+    .jacket h1{ margin:.18em 0 .27em -.035em; font-size:clamp(3.25rem,18.6vw,7.5rem); line-height:1.03; }
+    .with-art h1 i{ display:inline; padding-left:0; }
+    .cover-intro{ font-size:1.2rem; }
+    .cover-links{ margin-top:18px; gap:24px; }
+    .cover-links a{ min-height:43px; }
+    .work-shelves{ grid-template-columns:1fr; gap:34px; }
+    .work-shelf li:first-child a{ min-height:clamp(194px,44vw,280px); }
+    .work-shelf h3{ top:22px; font-size:.8125rem; }
+    .work-shelf li p,.work-name{ font-size:1rem; }
+    .work-shelf li p{ max-width:52%; }
+  }
+  @media (max-width:600px){
+    .writing :global(.entry){ grid-template-columns:1fr; }
+    .cover{ padding-top:22px; }
+  }
+  @media (max-width:370px){
+    .cover-role{ font-size:.75rem; }
+    .cover-links{ gap:15px; }
+    .section-head{ column-gap:10px; }
+    .section-head .section-title{ font-size:9.55vw; }
+    .section-head .more{ font-size:.875rem; }
+    .work-shelf li:first-child .work-name{ font-size:8cqw; }
+    .work-shelf li p{ font-size:.9375rem; max-width:54%; }
   }
 </style>

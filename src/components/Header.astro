@@ -1,30 +1,62 @@
 ---
 import { site } from '../data/site';
+import { singularity } from '../data/singularity';
+import Benji from '../assets/benji.svg';
 import ThemeMenu from './ThemeMenu.astro';
 
-// Garage lives under Photos; contact lives on About.
+// Garage lives under Photos.
 const path = Astro.url.pathname;
 const nav = [
   { label: 'Projects', href: '/projects/', match: ['/projects/'] },
   { label: 'Writing', href: '/blog/', match: ['/blog/', '/zh/blog/'] },
   { label: 'Photos', href: '/photography/', match: ['/photography/', '/mechanic/'] },
+  { label: 'Films', href: singularity.page, match: ['/films/'] },
   { label: 'Playlists', href: path.startsWith('/zh/') ? '/zh/music/' : '/music/', match: ['/music/', '/zh/music/'] },
   { label: 'Play', href: '/play/', match: ['/play/', '/roastmyhomescreen/'] },
   { label: 'About', href: '/about/', match: ['/about/'] },
 ];
 ---
 <header class="site-header">
-  <div class="wrap">
-    <nav class="site-nav" aria-label="Main navigation">
-      <a class="brand" href="/" aria-label={`${site.name} — home`}>
-        <span>{site.name}</span>
-      </a>
-      <div class="nav-links">
-        {nav.map((item) => (
-          <a href={item.href} aria-current={item.match.some((m) => path.startsWith(m)) ? 'page' : undefined}>{item.label}</a>
-        ))}
-      </div>
+  <nav class="site-nav wrap" aria-label="Main navigation">
+    <a class="brand" href="/" aria-label={`${site.name} — home`}>
+      <Benji aria-hidden="true" />
+    </a>
+    <div class="nav-tools">
+      <a class="get-in-touch" href={`mailto:${site.email}`}>Get in touch <span aria-hidden="true">↗</span></a>
       <ThemeMenu />
-    </nav>
-  </div>
+      <button type="button" class="nav-toggle" aria-label="Menu" aria-expanded="false" aria-controls="nav-links" hidden>
+        <span></span><span></span>
+      </button>
+    </div>
+    <div class="nav-links" id="nav-links">
+      {nav.map((item) => (
+        <a href={item.href} aria-current={item.match.some((m) => path.startsWith(m)) ? 'page' : undefined}>{item.label}</a>
+      ))}
+    </div>
+  </nav>
 </header>
+
+<script>
+  const nav = document.querySelector<HTMLElement>('.site-nav')!;
+  const toggle = nav.querySelector<HTMLButtonElement>('.nav-toggle')!;
+  const theme = nav.querySelector<HTMLDetailsElement>('.theme-menu')!;
+  const closeNav = () => toggle.setAttribute('aria-expanded', 'false');
+  toggle.hidden = false;
+  toggle.addEventListener('click', () => {
+    theme.open = false;
+    toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+  });
+  nav.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+      closeNav();
+      toggle.focus();
+    }
+  });
+  document.addEventListener('click', event => {
+    if (!toggle.contains(event.target as Node)) closeNav();
+  });
+  nav.addEventListener('focusout', event => {
+    if (!nav.contains(event.relatedTarget as Node | null)) closeNav();
+  });
+  matchMedia('(max-width: 880px)').addEventListener('change', closeNav);
+</script>
