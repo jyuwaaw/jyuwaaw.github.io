@@ -14,6 +14,7 @@
     "likes:catalog": "node scripts/prepare-photo-likes.mjs",
     "likes:check": "wrangler deploy --dry-run --config workers/photo-likes/wrangler.jsonc",
     "photos:manage": "PORTFOLIO_COVER_MANAGER=1 astro dev --ignore-lock --host 127.0.0.1 --port 4325",
+    "voices:fetch": "node scripts/fetch-voices.mjs",
     "music:manage": "node tools/record-shelf/server.mjs",
     "music:test": "node --test tools/record-shelf/record-shelf.test.mjs",
     "music:service:install": "node tools/record-shelf/service.mjs install",
@@ -30,7 +31,8 @@
     "gray-matter": "4.0.3",
     "react": "19.0.0",
     "react-dom": "19.0.0",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.5",
+    "smplr": "1.3.0"
   },
   "type": "module",
   "engines": {
