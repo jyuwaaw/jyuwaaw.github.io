@@ -49,6 +49,9 @@
 .bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px 24px; margin-top:22px }
 .transport { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
 .page .playButton { min-width:6.2em; background:var(--text); color:var(--surface); border-color:transparent; font-weight:650 }
+.voice { display:flex; align-items:center; gap:6px; flex-wrap:wrap; color:var(--muted); font-size:.86rem; font-variant-numeric:tabular-nums }
+.voiceError { color:var(--workshop-red) }
+.voice select { font:inherit; color:var(--text); background:var(--surface-2); border:1px solid var(--border-2); border-radius:8px; padding:6px 8px }
 .sheet { display:flex; align-items:center; gap:8px; flex-wrap:wrap; color:var(--muted); font-size:.86rem }
 .sheet label { display:flex; align-items:center; gap:6px }
 .sheet input,.sheet select { font:inherit; color:var(--text); background:var(--surface-2); border:1px solid var(--border-2); border-radius:8px; padding:6px 8px }
@@ -71,6 +74,9 @@ rect.kept { fill:var(--accent) }
 rect.repitched { fill:var(--workshop-red) }
 rect.added { fill:var(--surface); stroke:var(--workshop-red); stroke-width:1.5 }
 rect.ghost { fill:none; stroke:var(--faint); stroke-width:1; stroke-dasharray:2.5 2 }
+/* What the pedal adds to a note, and the pedal itself under the notes. */
+rect.rung { fill:var(--accent); opacity:.3; pointer-events:none }
+rect.pedal { fill:var(--muted); opacity:.55 }
 .legend { display:flex; flex-wrap:wrap; gap:6px 18px; margin-top:12px; list-style:none; color:var(--muted); font-size:.84rem }
 .legend li { display:flex; align-items:center; gap:7px }
 .legend i { display:block; width:22px; height:9px; border-radius:2px; box-sizing:border-box }
@@ -78,10 +84,29 @@ i.kept { background:var(--accent) }
 i.repitched { background:var(--workshop-red) }
 i.added { border:1.5px solid var(--workshop-red) }
 i.ghost { border:1px dashed var(--faint) }
+i.pedalKey { background:var(--muted); opacity:.55 }
 .legend .tip { margin-left:auto }
 
 .score { overflow-x:auto; color:var(--text) }
 .paper { min-width:680px }
+
+/* The fingered tab of a deep run: fret numbers sit on the string lines, so each needs a gap in its line. */
+.tab { color:var(--text) }
+.tabHead { margin-bottom:10px; color:var(--muted); font-size:.86rem; line-height:1.6 }
+.tabLines { overflow-x:auto }
+.tabLines svg { display:block; margin-bottom:10px }
+.tabSeek svg { cursor:pointer }
+.tabTip { color:var(--muted); font-size:.84rem; text-align:right }
+.tabString { stroke:var(--faint); stroke-width:1 }
+.tabBar,.tabStem { stroke:currentColor; stroke-width:1.2 }
+.tabGap { fill:var(--surface) }
+.tabFret { fill:currentColor; font:600 13.5px var(--sans); font-variant-numeric:tabular-nums }
+.tabLetters { fill:var(--muted); font:700 12px var(--sans) }
+.tabNumber { fill:var(--muted); font:10px var(--sans); font-variant-numeric:tabular-nums }
+.tabBeam { stroke:currentColor; stroke-width:3.5 }
+.tabDot { fill:currentColor }
+.tabArc { fill:none; stroke:currentColor; stroke-width:1.1 }
+.tabMark { fill:currentColor; font:italic 600 11px var(--sans) }
 .footer { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:20px }
 .footer button { font-size:.84rem }
 .credit { margin-left:auto; color:var(--muted); font-size:.8rem }

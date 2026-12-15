@@ -1,7 +1,10 @@
 // Everything the page does with sound: decode a file, cut and resample the
 // window to transcribe, encode it for upload, and play it back next to the notes.
+import { hertzOf, pluckedString } from '@/lib/transcribe-pluck.mjs';
 
 const MAX_FILE_BYTES = 40 * 1024 * 1024;
+// Notes this close to where playback starts are played from their beginning.
+const TOGETHER = 0.03;
 let context;
 export function audioContext() {
   context ||= new (window.AudioContext || window.webkitAudioContext)();
@@ -67,12 +70,73 @@ export function peaks(buffer, count) {
   return out.map(p => p / top);
 }
 
-// Plays the recording's window, the notes as plucked tones, or both, on one
-// clock, so what you hear lines up with the playhead. Returns the playhead
-// reader and a stop function.
-export function play({ buffer, start, seconds, notes, mix, from = 0, onEnd }) {
+// A guitar's notes are played on plucked strings: one buffer a pitch, made the first time it is needed.
+const strings = new Map();
+function stringFor(ctx, pitch) {
+  if (!strings.has(pitch)) {
+    const { samples, tune } = pluckedString(pitch, ctx.sampleRate);
+    const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+    buffer.copyToChannel(samples, 0);
+    strings.set(pitch, { buffer, tune });
+  }
+  return strings.get(pitch);
+}
+
+// `since` is how long the note had been sounding where playback starts.
+function pluck(ctx, bus, { buffer, tune }, note, at, end, since) {
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.playbackRate.value = tune;
+  const gain = ctx.createGain();
+  // A hammer-on, pull-off or slide is not plucked again: it comes in softer, without the snap.
+  // So does a note already ringing where playback starts, from as far into its decay as it was.
+  const joined = since > TOGETHER;
+  const soft = joined || (note.how && note.how !== 'pluck');
+  const level = soft && !joined ? 0.16 : 0.24;
+  if (soft) { gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(level, at + 0.012); }
+  else gain.gain.setValueAtTime(level, at);
+  // Damped when the note ends, not cut.
+  gain.gain.setTargetAtTime(0, end, 0.03);
+  source.connect(gain).connect(bus);
+  source.start(at, joined ? since * tune : 0);
+  source.stop(end + 0.25);
+  return source;
+}
+
+function tone(ctx, bus, note, at, end) {
+  const source = ctx.createOscillator();
+  source.type = 'triangle';
+  source.frequency.value = hertzOf(note.pitch);
+  const gain = ctx.createGain();
+  // A fast attack and a long decay: closer to a string than a held beep.
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(0.22, at + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.05, end);
+  gain.gain.exponentialRampToValueAtTime(0.0001, end + 0.12);
+  source.connect(gain).connect(bus);
+  source.start(at);
+  source.stop(end + 0.14);
+  return source;
+}
+
+// A recorded instrument from voices.js plays the note itself; it only needs
+// to be told when. One struck again where playback starts comes in softer.
+function sampled(voice, note, at, end, since) {
+  voice.start(note.pitch, at, end - at, since > TOGETHER || (note.how && note.how !== 'pluck'));
+}
+
+// Plays the recording's window, the notes, or both, on one clock, so what you
+// hear lines up with the playhead. `voice` is what the notes are played on:
+// 'string' for the page's plucked string, 'tone' for its plain tones, or a
+// recorded instrument loaded by voices.js. Returns the playhead reader and a
+// stop function.
+export function play({ buffer, start, seconds, notes, mix, voice = 'tone', from = 0, onEnd }) {
   const ctx = audioContext();
   ctx.resume();
+  const sounding = mix === 'original' ? [] : notes.filter(note => note.offset > from && note.onset < seconds);
+  const recorded = typeof voice === 'object' ? voice : null;
+  // Made before the clock is read: a string takes a few milliseconds to build.
+  const plucked = voice === 'string' ? new Map(sounding.map(note => [note.pitch, stringFor(ctx, note.pitch)])) : null;
   const t0 = ctx.currentTime + 0.08;
   const sources = [];
   const out = ctx.createGain();
@@ -86,27 +150,21 @@ export function play({ buffer, start, seconds, notes, mix, from = 0, onEnd }) {
     source.start(t0, start + from, Math.max(0, seconds - from));
     sources.push(source);
   }
-  if (mix !== 'original') {
+  if (sounding.length) {
     // Chords add up; the compressor keeps a dense passage from clipping.
     const bus = ctx.createDynamicsCompressor();
     bus.connect(out);
-    for (const note of notes) {
-      if (note.offset <= from || note.onset >= seconds) continue;
+    if (recorded) {
+      const level = ctx.createGain();
+      level.gain.value = recorded.gain;
+      recorded.output.connect(level).connect(bus);
+      sources.push({ stop() { recorded.stop(); recorded.output.disconnect(level); } });
+    }
+    for (const note of sounding) {
       const at = t0 + Math.max(0, note.onset - from);
-      const end = t0 + Math.min(seconds, note.offset) - from;
-      const tone = ctx.createOscillator();
-      tone.type = 'triangle';
-      tone.frequency.value = 440 * 2 ** ((note.pitch - 69) / 12);
-      const gain = ctx.createGain();
-      // A fast attack and a long decay: closer to a string than a held beep.
-      gain.gain.setValueAtTime(0, at);
-      gain.gain.linearRampToValueAtTime(0.22, at + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.05, Math.max(at + 0.03, end));
-      gain.gain.exponentialRampToValueAtTime(0.0001, Math.max(at + 0.03, end) + 0.12);
-      tone.connect(gain).connect(bus);
-      tone.start(at);
-      tone.stop(Math.max(at + 0.03, end) + 0.14);
-      sources.push(tone);
+      const end = Math.max(at + 0.03, t0 + Math.min(seconds, note.offset) - from);
+      if (recorded) sampled(recorded, note, at, end, from - note.onset);
+      else sources.push(plucked ? pluck(ctx, bus, plucked.get(note.pitch), note, at, end, from - note.onset) : tone(ctx, bus, note, at, end));
     }
   }
   let stopped = false;

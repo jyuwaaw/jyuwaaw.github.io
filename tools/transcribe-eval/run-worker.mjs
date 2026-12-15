@@ -5,7 +5,8 @@
 //   node --env-file=.env.local tools/transcribe-eval/run-worker.mjs <clip.wav> <guitar|piano|other> <out.json> [quick|deep] [effort]
 //
 // Needs ffmpeg. Writes [{onset, offset, pitch}] for score.py, and prints what
-// the model did and the token usage. A deep run is about a dollar.
+// the model did and the token usage. A deep run is about a dollar; on a guitar
+// its notes carry string, fret and technique, and the .meta.json the tuning and capo.
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -69,8 +70,9 @@ for (;;) {
 const seconds = ((Date.now() - started) / 1000).toFixed(0);
 const fixed = answer.mode === 'deep' ? answer.notes : applyCorrections(notes, answer);
 await mkdir(path.dirname(outPath), { recursive: true });
-await writeFile(outPath, JSON.stringify(fixed.map(({ onset, offset, pitch }) => ({ onset, offset, pitch }))));
+// A deep run on a guitar also says where each note is played; score-tab.py reads that.
+await writeFile(outPath, JSON.stringify(fixed.map(({ onset, offset, pitch, string, fret, how }) => ({ onset, offset, pitch, ...(string ? { string, fret, how } : {}) }))));
 await writeFile(outPath.replace(/\.json$/, '.meta.json'), JSON.stringify({ ...answer, notes: undefined, seconds: Number(seconds), rows: notes }));
-console.log(answer.mode === 'deep' ? `${seconds}s: ${fixed.length} notes of its own`
+console.log(answer.mode === 'deep' ? `${seconds}s: ${fixed.length} notes of its own` + (answer.tab ? `, tuning ${answer.tab.tuning.join(' ')}, capo ${answer.tab.capo}, ${fixed.filter(n => n.string).length} with a string` : '')
   : `${seconds}s: removed ${answer.remove.length}, changed ${answer.change.length}, added ${answer.add.length} -> ${fixed.length} notes`);
 console.log(`${answer.tempo} bpm, ${answer.meter.join('/')}, ${answer.key.tonic} ${answer.key.minor ? 'minor' : 'major'}, downbeat ${answer.downbeat}s: ${answer.summary}`);

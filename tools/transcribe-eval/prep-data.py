@@ -3,7 +3,11 @@
 Pulls single members out of the remote zips with HTTP range requests, cuts
 30 s clips with neutral names, and writes the reference notes as JSON:
   clips/<id>.wav            mono 44.1 kHz 16-bit, what every system hears
-  truth/<id>.json           [{"onset": s, "offset": s, "pitch": midi}], clip time
+  truth/<id>.json           [{"onset": s, "offset": s, "pitch": midi}], clip time;
+                            GuitarSet notes also have "string", 1 the highest,
+                            known because each string had its own pickup
+  truth/<id>.pedal.json     MAESTRO only: [[down, up], ...], when the sustain
+                            pedal is held, clip time
   truth/manifest.json       id -> source, kept away from the clips on purpose
 """
 import csv
@@ -49,12 +53,29 @@ def ffmpeg_clip(src, dst, start):
 def window(notes, start):
     """Keep notes whose onset falls in the clip; times become clip-relative."""
     out = []
-    for onset, offset, pitch in notes:
+    for onset, offset, pitch, *string in notes:
         if start <= onset < start + CLIP_SECONDS:
             out.append({"onset": round(onset - start, 4),
                         "offset": round(min(offset, start + CLIP_SECONDS) - start, 4),
-                        "pitch": pitch})
+                        "pitch": pitch, **({"string": string[0]} if string else {})})
     return sorted(out, key=lambda n: (n["onset"], n["pitch"]))
+
+
+def pedal_window(pm, start):
+    """When the sustain pedal (controller 64, down from 64 up) is held inside the clip."""
+    moves = sorted((c.time, c.value >= 64) for inst in pm.instruments
+                   for c in inst.control_changes if c.number == 64)
+    held, down = [], None
+    for time, pressed in moves:
+        if pressed and down is None:
+            down = time
+        elif not pressed and down is not None:
+            held.append((down, time))
+            down = None
+    if down is not None:
+        held.append((down, pm.get_end_time()))
+    return [[round(max(a, start) - start, 3), round(min(b, start + CLIP_SECONDS) - start, 3)]
+            for a, b in held if b > start and a < start + CLIP_SECONDS]
 
 
 manifest = {}
@@ -74,8 +95,10 @@ with RemoteZip(GS_AUDIO) as audio_zip, RemoteZip(GS_ANNOT) as annot_zip:
         for ann in json.loads(jams.read_text())["annotations"]:
             if ann["namespace"] != "note_midi":
                 continue
+            # One annotation per string, numbered from the low E string up.
+            string = 6 - int(ann["annotation_metadata"]["data_source"])
             for obs in ann["data"]:
-                notes.append((obs["time"], obs["time"] + obs["duration"], round(obs["value"], 2)))
+                notes.append((obs["time"], obs["time"] + obs["duration"], round(obs["value"], 2), string))
         ffmpeg_clip(wav, CLIPS / f"{clip_id}.wav", start)
         (TRUTH / f"{clip_id}.json").write_text(json.dumps(window(notes, start)))
         manifest[clip_id] = {"dataset": "GuitarSet mic", "source": stem, "start": start}
@@ -142,6 +165,7 @@ with RemoteZip(MAESTRO + "maestro-v3.0.0.zip") as mz:
         notes = [(n.start, n.end, n.pitch) for inst in pm.instruments for n in inst.notes]
         ffmpeg_clip(head, CLIPS / f"{clip_id}.wav", START)
         (TRUTH / f"{clip_id}.json").write_text(json.dumps(window(notes, START)))
+        (TRUTH / f"{clip_id}.pedal.json").write_text(json.dumps(pedal_window(pm, START)))
         manifest[clip_id] = {"dataset": "MAESTRO v3 test", "source": stem, "start": START,
                              "composer": r["canonical_composer"], "title": r["canonical_title"]}
         print(clip_id, r["canonical_composer"], "|", r["canonical_title"],

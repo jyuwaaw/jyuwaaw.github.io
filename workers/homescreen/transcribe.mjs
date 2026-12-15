@@ -9,7 +9,9 @@
 // gets about 4% of notes right and the detector alone 65%.
 // quick: the model corrects the detector's notes — 78%, seconds, cents.
 // deep:  the model writes and runs its own analysis code in a sandbox —
-//        89–100% on the clips tried, minutes, about a dollar.
+//        89–100% on the clips tried, minutes, about a dollar. For a guitar
+//        it also works out the tuning, the capo and the string of each note;
+//        for a piano, when the sustain pedal is down.
 import {
   MAX_CANDIDATES, MAX_SECONDS, TONICS, UPLOAD_SAMPLE_RATE, candidateTable, instruments, modes, readCandidates,
   tidyCorrections, tidyTranscription, wavSeconds,
@@ -21,7 +23,7 @@ const WAV_PREFIX = 'data:audio/wav;base64,';
 const FILE_NAME = 'recording.wav';
 
 const describe = (anchor, about) => `Then describe the music so the notes can be written as a score:
-- tempo_bpm: quarter notes per minute. In 6/8, 9/8 or 12/8, that is the dotted-quarter pulse times 1.5.
+- tempo_bpm: quarter notes per minute, to one decimal when you can measure it that finely. In 6/8, 9/8 or 12/8, that is the dotted-quarter pulse times 1.5.
 - meter_beats and meter_unit: the time signature, such as 4 and 4, 3 and 4, or 6 and 8.
 - key_tonic and key_mode: the key the passage is in.
 - first_downbeat: the time in seconds of the first beat one of a bar in the recording. Put it on the onset of a ${anchor} that falls on that beat.
@@ -48,7 +50,7 @@ When you are unsure about a candidate, keep it.
 
 ${describe('candidate', 'what you fixed')}`;
 
-export const deepInstructions = instrument => `You transcribe a short music recording into notes, as accurately as you can.
+export const deepInstructions = (instrument, fingering = false, pedal = false) => `You transcribe a short music recording into notes, as accurately as you can.
 
 The user message holds the recording, a solo ${instrument} of at most ${MAX_SECONDS} seconds. The same recording is the file ${FILE_NAME} in your code sandbox: ${UPLOAD_SAMPLE_RATE / 1000} kHz, mono, 16-bit.
 
@@ -56,11 +58,20 @@ How to work
 - Write and run your own analysis code on the file: spectra, attack detection, harmonic tracking, whatever finds the notes. See which libraries are installed before relying on one; numpy and scipy are enough. There is no pretrained transcription model to call and no network.
 - Cross-check what the code finds against what you hear, and fix the notes that disagree.
 - Include every played note, also inner voices and bass. A chord is several notes with the same onset. What counts is the right pitch with an onset within 50 ms.
-- Stop when another pass no longer changes the notes. Someone is waiting: aim to finish within five minutes.
+- Stop when another pass no longer changes the notes. Someone is waiting: aim to finish within ${fingering || pedal ? 'eight' : 'five'} minutes.
 
-Answer
-- notes: one row per note, [onset in seconds from the start of the recording, offset in seconds, MIDI pitch with 60 = middle C], sorted by onset, at most ${MAX_CANDIDATES} rows. Copy the values exactly from your code's output.
+${fingering ? `Fingering
+The notes come first: settle them before you spend time here.
+- Nothing about the tuning or a capo is given. Work both out from the recording: the lowest notes, open strings ringing on, and how the overtones of one pitch differ from string to string. With thin evidence, take standard tuning and no capo.
+- For every note, the string the player most likely used: it has to fit the sound, and the notes around it have to be playable as hand positions.
+- tuning: the six open strings without the capo as MIDI numbers, from string 6 (the lowest) to string 1. Standard tuning is 40 45 50 55 59 64.
+- capo: the fret the capo is on, 0 for none.
 
+` : ''}Answer
+- notes: one row per note, sorted by onset, at most ${MAX_CANDIDATES} rows. A row is [onset in seconds from the start of the recording, offset in seconds, MIDI pitch with 60 = middle C${fingering ? `, string, technique].
+  string is 1 to 6, 1 the highest; it must be able to sound the pitch at or above the capo. technique is how the note starts: 0 plucked, 1 hammer-on, 2 pull-off, 3 slide, the last three from the note before it on the same string` : ']'}. Copy the values exactly from your code's output.
+${pedal ? `- pedal: the sustain pedal (the right pedal), one row [down, up] in seconds from the start of the recording for each time the pedal is held: when it goes down and when it comes up. A pedal already down when the recording starts begins at 0, and one still down when it ends stops at the recording's length. An empty array if the pedal is not used. Work it out from the recording, as you do the notes; it does not change how you write the notes.
+` : ''}
 ${describe('note', 'how sure you are of the notes')}`;
 
 const string = { type: 'string' };
@@ -83,7 +94,12 @@ export const schema = record({
   change: { type: 'array', items: record({ i: integer, pitch: integer, offset: number }) },
   add: { type: 'array', items: record({ onset: number, offset: number, pitch: integer }) },
 });
-export const deepSchema = record({ ...description, notes: { type: 'array', items: { type: 'array', items: number } } });
+const rows = { type: 'array', items: { type: 'array', items: number } };
+export const deepSchema = record({ ...description, notes: rows });
+// A guitar also gets its fingering: rows carry a string and a technique.
+export const tabSchema = record({ ...description, tuning: { type: 'array', items: integer }, capo: integer, notes: rows });
+// A piano also gets its pedal: [down, up] rows.
+export const pedalSchema = record({ ...description, notes: rows, pedal: rows });
 
 // Reads the JSON body without trusting Content-Length, and stops at the cap.
 async function readBody(request) {
@@ -160,8 +176,11 @@ const quickCall = ({ instrument, audio, rows }, env) => ({
   max_output_tokens: 40000,
 });
 
+// The pedal makes a piano's run a few minutes longer; TRANSCRIBE_PEDAL "off" leaves it out.
+const pedalled = (instrument, env) => Boolean(instrument.pedalled) && env.TRANSCRIBE_PEDAL !== 'off';
+
 const deepCall = ({ instrument }, file, env) => ({
-  instructions: deepInstructions(instrument.prompt), reasoning: { effort: env.TRANSCRIBE_DEEP_EFFORT || 'high' },
+  instructions: deepInstructions(instrument.prompt, Boolean(instrument.fingered), pedalled(instrument, env)), reasoning: { effort: env.TRANSCRIBE_DEEP_EFFORT || 'medium' },
   tools: [{ type: 'code_interpreter', container: { type: 'auto', file_ids: [file] } }],
   // Both bounds cap what one run can cost when the model keeps refining.
   max_tool_calls: 60,
@@ -170,7 +189,7 @@ const deepCall = ({ instrument }, file, env) => ({
     { type: 'input_audio', file_id: file },
     { type: 'input_text', text: `The recording is ${FILE_NAME} in the sandbox.` },
   ] }],
-  text: { format: { type: 'json_schema', name: 'transcription', strict: true, schema: deepSchema } },
+  text: { format: { type: 'json_schema', name: 'transcription', strict: true, schema: instrument.fingered ? tabSchema : pedalled(instrument, env) ? pedalSchema : deepSchema } },
 });
 
 // Starts the model call and returns its id at once: the answer takes from a

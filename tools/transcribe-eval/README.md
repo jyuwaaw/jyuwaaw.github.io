@@ -35,6 +35,8 @@ Note F1. "Codex" rows ran GPT-6.3 Astra through the Codex CLI on a ChatGPT login
 | Same, effort medium | .956 | | .929 | | | | .804 | .931 | | 0.6–1.7 min |
 | Same, without the recording (`noaudio`) | .956 | | .925 | | | | .750 | .930 | | 1–5 min |
 | Model writes its own analysis code (`agent`) | .957 | .893 | .959 | .941 | | | .979 | 1.000 | **.955** | 2.5–12.5 min |
+| Same, effort medium | .957 | .905 | .959 | .930 | .889 | .930 | .979 | .969 | **.950** on those six, .940 on all eight | 1.2–5.8 min |
+| Same, also asked for the pedal (`agent_pedal`) | | | | .887 | .897 | .933 | .979 | .969 | | 4.8–9.9 min |
 | API, quick mode (corrects Basic Pitch, medium) | .956 | | .908 | | | | | | | 19 s, 31 s |
 | API, deep mode (code interpreter, high) | | .901 | | | | | | .975 | | 322 s, 233 s |
 
@@ -44,13 +46,60 @@ What that says:
 - **Correcting a detector works, and barely needs the recording.** The model removes harmonics and re-triggers and fixes octaves: +13 points on average and never worse than the detector. Without the audio it does almost as well, so the gain is musical reasoning over the note list. It cannot add what the detector missed, which is why the dense études (p1–p3) barely move.
 - **Writing its own signal processing is the strong mode.** With numpy, scipy and librosa and no pretrained model, it got 89–100% on six clips, the Rachmaninoff étude included. The perfect p5 run was checked for leakage: the logs touch only the run directory, and its onsets differ from the reference by −8 ± 8 ms with no exact matches.
 - **Medium effort is enough for correcting.** Same score as high, a third of the time.
+- **And for writing its own code.** Six clips, one run each: three scored the same to the note, g2 a point higher, p1 a point lower, and on p5 five onsets fell just outside 50 ms (1.000 at 100 ms). Each run took about half as long. The logs touch only the run directory. Where a medium run's onsets equal the high run's to the millisecond (g3), both had picked the same 5 ms analysis step. Deep mode therefore runs at medium.
 - Tempo in the `refine` runs was exact on all three GuitarSet clips (129, 114, 88). Key was right, or the relative key, on g1, g2, p1 and p5; wrong on p4 (C major for a piece in D minor); g3 came back as F minor against a label of F; p2 and p3 were not checked.
 
 The deep p5 run was made from the page itself, in a browser against a local `wrangler dev`, with the clip as a 160 kbps MP3; its notes were read back off the piano roll at 10 ms resolution.
 
-Cost through the API, gpt-6.3-astra at $8 / $40 per million tokens: quick mode $0.03 (53 candidates) to $0.14 (311 candidates) a clip; deep mode $1.04 for g2 (73k input, 11k output tokens) and $0.91 for p5 (66k, 10k).
+Cost through the API, gpt-6.3-astra at $8 / $40 per million tokens: quick mode $0.03 (53 candidates) to $0.14 (311 candidates) a clip; deep mode $1.04 for g2 (73k input, 11k output tokens) and $0.91 for p5 (66k, 10k). Those deep runs, and the ones under Fingering, were at high effort. Medium has only been run through Codex, so what it costs and how long it takes through the API is not measured.
 
 Caveats: eight clips, one run each, clean solo recordings only. Nothing here says how it does on a band, a voice, distortion or a phone recording.
+
+## Pedal
+
+Deep mode on a piano is also asked when the sustain pedal is down. MAESTRO's MIDI has the pedal the pianist used (controller 64), so `prep-data.py` keeps it and `score-pedal.py` compares. Five clips through Codex at medium effort with the `agent_pedal` prompt, which is `agent` plus the pedal:
+
+| Clip | Presses in the clip | Press F1 | Release F1 | Note endings within 100 ms: plain `agent` | with the pedal | Time, plain → with |
+|---|---|---|---|---|---|---|
+| p1 | 16 | .650 | .650 | 31% | 61% | 347 → 478 s |
+| p2 | 49 | .699 | .816 | 57% | 73% | 341 → 498 s |
+| p3 | 32 | .571 | .719 | 32% | 70% | 251 → 451 s |
+| p4 | 12 | .417 | .583 | 15% | 26% | 93 → 312 s |
+| p5 | 20 | .390 | 1.000 | 47% | 92% | 173 → 288 s |
+| Mean | | **.545** | **.754** | **36%** | **64%** | 241 → 405 s |
+
+Run a second time, p1 gave .649 and .649 with 63% of endings, and p4 .333 and .250 with 22%: p4, slow and held in long pedals, is where it is weakest both times.
+
+A press or a release counts when the model has one within 100 ms. A note ending is when the note stops sounding: where its key is let go, or under the pedal where the pedal comes up or the key is struck again. It is compared for the notes that match the reference, between the plain run's notes as written and the pedal run's notes with its own pedal applied.
+
+- **The pedal it finds is rough, and still worth having.** It hears the pedal lift as several notes fading together, so releases come out better than presses, and its timing is typically 20–120 ms off: at 50 ms instead of 100 the two scores fall to .32 and .38. A model trained for piano (the `piano_transcription_inference` checkpoint, run here only as a yardstick) scores .87 and .88 on the same clips. Counted as time with the pedal down or up, the model agrees with the reference 83% of the time, and never lifting the pedal at all would agree 81%: these pianists hold it most of the time.
+- **What it buys is the endings.** Without the pedal the model writes one length per note, somewhere between the key's release and the end of the sound, and a third of them land within 100 ms of where the note stops. Asked for the pedal, it writes the key's release and the pedal separately, and together they put two thirds within 100 ms. With the yardstick model's pedal on the same notes it would be 80%.
+- **It did not visibly cost notes.** Note F1 over the five clips is .939 plain and .933 with the pedal. p1 run twice each way gave .930 and .905 plain, .887 and .919 with it: the two prompts differ by less than one prompt differs from itself. p4's second run with the pedal scored .958 against .979.
+- **It costs time.** Two to three and a half minutes more a clip (second runs took 9.9 minutes on p1 and 2.8 on p4), and 1.4 times the tokens Codex counted (120k against 84k on average). What that is in dollars through the API is not measured; `TRANSCRIBE_PEDAL` set to `"off"` in `wrangler.jsonc` leaves the pedal out.
+
+The page applies the pedal when it plays the notes, draws it under the roll, and writes it into the MIDI file. Not tested: the Worker's own deep prompt through the API (only the wording was carried over), the soft pedal and half-pedalling, which the reference has as values between 0 and 127 and this reads as down from 64.
+
+## Fingering
+
+Deep mode on a guitar is also asked for the tuning, the capo, and for each note its string and how it is sounded. Nothing about the instrument is given to it. Checked on three clips, one run each, through `run-worker.mjs`:
+
+| Clip | Note F1 | Tuning and capo | Matched notes on the reference's string | Time | Cost |
+|---|---|---|---|---|---|
+| g1, single line around the 8th fret | .957 | standard, none: right | 44 of 44 | 186 s | $0.69 |
+| g2, strummed funk | .893 | standard, none: right | 166 of 166 | 353 s | $1.33 |
+| A fingerstyle arrangement played with a capo on the 2nd fret | .991 | standard, capo 2: right | 112 of 112, frets included | 201 s | $0.86 |
+
+GuitarSet records each string on its own pickup, so its annotation says which string played every note; `prep-data.py` keeps that and `score-tab.py` compares it. The third clip is from a lesson video with the player's own tab on screen, read off the frames by hand and aligned to the audio. Neither the recording nor the tab may be redistributed, so it is not in `prep-data.py`, and its numbers cannot be repeated from this repository.
+
+Asking for the fingering did not visibly cost notes: g1 scored the same as the Codex `agent` run above, and g2 .893 against .901 for the API deep run without it, one run each.
+
+What this does not show: every clip is in standard tuning, so an altered tuning is untested, and only one has a capo. The capo clip's tab marks three hammer-ons, of which the model marked two. No reference here has a pull-off or a slide.
+
+## Writing the notes on a grid
+
+The score and the tab put every note on a sixteenth. With the grid fixed at the model's tempo, the capo clip went wrong half way through: the model said 127, the player averages about 126.5 and slows in the last bar, and 72 of 112 notes landed on the sixteenth the player's tab has them on. `barGrid` in `lib/transcribe-score.mjs` now looks within one percent of the stated tempo for the one the notes fit best, then lets each chord pull the grid 30% of the way toward itself. That gives 112 of 112, and still 112 with the stated tempo anywhere from 0.8% slow to 0.8% fast, on both 30-second windows of that recording, at the tab's own tempo and at twice it.
+
+GuitarSet was played to a click, so there plain rounding at the labelled tempo is the reference and following the player can only lose. On the deep runs it loses nothing on g2 (186 of 186) and one to three notes of 48 on g1, across the same range of tempos. On GuitarSet's own onsets for g2, 6 of 176 notes move, and 37 when the stated tempo is 0.8% slow. g1 as annotated is phrased too freely, and g3 is in triplets, for a sixteenth grid to be right about either: the page has no tuplets.
 
 ## Reproducing
 
@@ -69,12 +118,16 @@ node tools/transcribe-eval/js-basic-pitch.mjs $ROOT/f32 $ROOT/out/basicpitch_js
 # The model through Codex: <system> <clip> <instrument> [effort] [prompt]
 tools/transcribe-eval/run-codex.sh $ROOT refine g1 "steel-string acoustic guitar" high refine
 tools/transcribe-eval/run-codex.sh $ROOT agent p5 piano high agent
+tools/transcribe-eval/run-codex.sh $ROOT agent_med p5 piano medium agent
+tools/transcribe-eval/run-codex.sh $ROOT agent_pedal p5 piano medium agent_pedal
 
 # The deployed pipeline against the OpenAI API (paid: cents for quick, about a dollar for deep)
 node --env-file=.env.local tools/transcribe-eval/run-worker.mjs $ROOT/clips/g1.wav guitar $ROOT/out/worker_quick/g1.json quick
 node --env-file=.env.local tools/transcribe-eval/run-worker.mjs $ROOT/clips/g2.wav guitar $ROOT/out/worker_deep/g2.json deep
 
-.venv/bin/python tools/transcribe-eval/score.py $ROOT refine agent worker_quick worker_deep
+.venv/bin/python tools/transcribe-eval/score.py $ROOT refine agent agent_med worker_quick worker_deep
+.venv/bin/python tools/transcribe-eval/score-tab.py $ROOT worker_deep   # strings, for GuitarSet clips run in deep mode
+.venv/bin/python tools/transcribe-eval/score-pedal.py $ROOT agent_med agent_pedal   # the pedal and the note endings, for MAESTRO clips
 ```
 
-Keep `$ROOT` outside the repository: the clips and the ground truth sit next to each other there, and a model run must only ever see its own `runs/<system>/<clip>/` directory. `prompts/` holds the five instructions the Codex rows used. The page's example (`src/components/transcribe/example.js`) is the `worker_quick` run of g1.
+Keep `$ROOT` outside the repository: the clips and the ground truth sit next to each other there, and a model run must only ever see its own `runs/<system>/<clip>/` directory. `prompts/` holds the six instructions the Codex rows used. The page's example (`src/components/transcribe/example.js`) is the `worker_quick` run of g1.

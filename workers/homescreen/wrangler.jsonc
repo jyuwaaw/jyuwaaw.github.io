@@ -15,7 +15,10 @@
     "TRANSCRIBE_DAILY_LIMIT": "30",
     // Deep transcription: about $1 a call (measured $1.04 for a 25 s clip) and several
     // minutes each. "0" switches it off, and the page then stops offering it.
-    "TRANSCRIBE_DEEP_EFFORT": "high",
+    "TRANSCRIBE_DEEP_EFFORT": "medium",
+    // A piano's deep run also works out the sustain pedal. Through Codex that took 2–3.5 minutes
+    // longer a clip; "off" leaves the pedal out.
+    "TRANSCRIBE_PEDAL": "on",
     "TRANSCRIBE_DEEP_DAILY_LIMIT": "3"
   },
   "d1_databases": [{

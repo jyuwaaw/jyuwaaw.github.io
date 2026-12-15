@@ -6,7 +6,8 @@
 # <root> is the evaluation directory prep-data.py filled. The run gets a fresh
 # directory holding only what its prompt allows: the clip, and for the refine
 # and noaudio prompts the detector's notes. Its notes.json and meta.json are
-# copied to out/<system>/; run bookkeeping goes to run.json.
+# copied to out/<system>/, with pedal.json when the prompt asked for the pedal;
+# run bookkeeping goes to run.json.
 #
 # Needs Codex 0.177 or later: older builds are refused this model. Point CODEX
 # at the binary when the one on PATH is older. The agent prompt also needs
@@ -37,4 +38,5 @@ listens=$(grep -c "base64" "$RUN/codex.log")
 echo "{\"exit\": $code, \"seconds\": $((end-start)), \"effort\": \"$EFFORT\", \"tokens\": \"$tokens\", \"base64_commands\": $listens}" > "$RUN/run.json"
 [ -f "$RUN/notes.json" ] && cp "$RUN/notes.json" "$ROOT/out/$SYSTEM/$CLIP.json"
 [ -f "$RUN/meta.json" ] && cp "$RUN/meta.json" "$ROOT/out/$SYSTEM/$CLIP.meta.json"
+[ -f "$RUN/pedal.json" ] && cp "$RUN/pedal.json" "$ROOT/out/$SYSTEM/$CLIP.pedal.json"
 echo "$SYSTEM $CLIP exit=$code seconds=$((end-start)) tokens=$tokens listens=$listens notes=$([ -f "$RUN/notes.json" ] && echo yes || echo MISSING)"
