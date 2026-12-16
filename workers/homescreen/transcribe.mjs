@@ -64,12 +64,13 @@ ${fingering ? `Fingering
 The notes come first: settle them before you spend time here.
 - Nothing about the tuning or a capo is given. Work both out from the recording: the lowest notes, open strings ringing on, and how the overtones of one pitch differ from string to string. With thin evidence, take standard tuning and no capo.
 - For every note, the string the player most likely used: it has to fit the sound, and the notes around it have to be playable as hand positions.
+- A harmonic is a string touched lightly over a fret and not pressed down; it rings long and pure, like a bell. A natural one sounds 12, 19, 24 or 28 semitones above its open string (the string at the capo, when there is one). Mark a harmonic only where it sounds like one.
 - tuning: the six open strings without the capo as MIDI numbers, from string 6 (the lowest) to string 1. Standard tuning is 40 45 50 55 59 64.
 - capo: the fret the capo is on, 0 for none.
 
 ` : ''}Answer
 - notes: one row per note, sorted by onset, at most ${MAX_CANDIDATES} rows. A row is [onset in seconds from the start of the recording, offset in seconds, MIDI pitch with 60 = middle C${fingering ? `, string, technique].
-  string is 1 to 6, 1 the highest; it must be able to sound the pitch at or above the capo. technique is how the note starts: 0 plucked, 1 hammer-on, 2 pull-off, 3 slide, the last three from the note before it on the same string` : ']'}. Copy the values exactly from your code's output.
+  string is 1 to 6, 1 the highest; it must be able to sound the pitch at or above the capo. technique is how the note starts: 0 plucked, 1 hammer-on, 2 pull-off, 3 slide, the last three from the note before it on the same string, or 4 a harmonic. The pitch of a harmonic is the pitch that sounds` : ']'}. Copy the values exactly from your code's output.
 ${pedal ? `- pedal: the sustain pedal (the right pedal), one row [down, up] in seconds from the start of the recording for each time the pedal is held: when it goes down and when it comes up. A pedal already down when the recording starts begins at 0, and one still down when it ends stops at the recording's length. An empty array if the pedal is not used. Work it out from the recording, as you do the notes; it does not change how you write the notes.
 ` : ''}
 ${describe('note', 'how sure you are of the notes')}`;

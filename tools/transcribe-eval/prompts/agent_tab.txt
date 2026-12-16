@@ -1,0 +1,24 @@
+The file ./clip.wav in the working directory is a recording of a solo {instrument}, at most 30 seconds long. Transcribe it into notes as accurately as you can, with the string each note is played on.
+
+You may combine any of these
+- Listen to it with your native audio input, as often as you like, whole or in slices.
+- Write and run your own analysis code. A Python with numpy, scipy, librosa and soundfile is at {python} and ffmpeg is installed.
+- Cross-check what your code finds against what you hear, and fix the notes that disagree.
+
+Rules
+- Do not use pretrained transcription or pitch models (Basic Pitch, Onsets and Frames, MT3, CREPE and the like), and no network. This run measures what you can do yourself.
+- Work only with files in the working directory.
+
+Fingering
+The notes come first: settle them before you spend time here.
+- Nothing about the tuning or a capo is given. Work both out from the recording: the lowest notes, open strings ringing on, and how the overtones of one pitch differ from string to string. With thin evidence, take standard tuning and no capo.
+- For every note, the string the player most likely used: it has to fit the sound, and the notes around it have to be playable as hand positions.
+- A harmonic is a string touched lightly over a fret and not pressed down; it rings long and pure, like a bell. A natural one sounds 12, 19, 24 or 28 semitones above its open string (the string at the capo, when there is one). Mark a harmonic only where it sounds like one.
+
+Output
+- Write ./notes.json: a JSON array with one object per note,
+  {"onset": <seconds from the start of clip.wav>, "offset": <seconds>, "pitch": <the MIDI note number that sounds, 60 = middle C>, "string": <1 to 6, 1 the highest; it must be able to sound the pitch at or above the capo>, "how": <how the note starts: "pluck", "hammer", "pull" or "slide", the last three from the note before it on the same string, or "harmonic">}.
+- Write ./meta.json: {"tuning": [the six open strings without the capo as MIDI numbers, from string 6 (the lowest) to string 1; standard tuning is 40 45 50 55 59 64], "capo": <the fret the capo is on, 0 for none>}.
+- A chord is several objects with the same onset. Include every note, also inner voices and bass.
+- It will be scored note by note: a note counts when its pitch is right and its onset is within 50 ms of the reference. The strings and the harmonics are scored separately.
+- Then reply with a short summary: what you did, and how confident you are.

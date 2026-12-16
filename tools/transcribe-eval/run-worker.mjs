@@ -71,7 +71,7 @@ const seconds = ((Date.now() - started) / 1000).toFixed(0);
 const fixed = answer.mode === 'deep' ? answer.notes : applyCorrections(notes, answer);
 await mkdir(path.dirname(outPath), { recursive: true });
 // A deep run on a guitar also says where each note is played; score-tab.py reads that.
-await writeFile(outPath, JSON.stringify(fixed.map(({ onset, offset, pitch, string, fret, how }) => ({ onset, offset, pitch, ...(string ? { string, fret, how } : {}) }))));
+await writeFile(outPath, JSON.stringify(fixed.map(({ onset, offset, pitch, string, fret, how, artificial }) => ({ onset, offset, pitch, ...(string ? { string, fret, how, ...(artificial ? { artificial } : {}) } : {}) }))));
 await writeFile(outPath.replace(/\.json$/, '.meta.json'), JSON.stringify({ ...answer, notes: undefined, seconds: Number(seconds), rows: notes }));
 console.log(answer.mode === 'deep' ? `${seconds}s: ${fixed.length} notes of its own` + (answer.tab ? `, tuning ${answer.tab.tuning.join(' ')}, capo ${answer.tab.capo}, ${fixed.filter(n => n.string).length} with a string` : '')
   : `${seconds}s: removed ${answer.remove.length}, changed ${answer.change.length}, added ${answer.add.length} -> ${fixed.length} notes`);

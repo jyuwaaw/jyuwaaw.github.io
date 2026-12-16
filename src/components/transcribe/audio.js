@@ -1,5 +1,6 @@
 // Everything the page does with sound: decode a file, cut and resample the
 // window to transcribe, encode it for upload, and play it back next to the notes.
+import { slurred } from '@/lib/transcribe.mjs';
 import { hertzOf, pluckedString } from '@/lib/transcribe-pluck.mjs';
 
 const MAX_FILE_BYTES = 40 * 1024 * 1024;
@@ -91,7 +92,7 @@ function pluck(ctx, bus, { buffer, tune }, note, at, end, since) {
   // A hammer-on, pull-off or slide is not plucked again: it comes in softer, without the snap.
   // So does a note already ringing where playback starts, from as far into its decay as it was.
   const joined = since > TOGETHER;
-  const soft = joined || (note.how && note.how !== 'pluck');
+  const soft = joined || slurred(note.how);
   const level = soft && !joined ? 0.16 : 0.24;
   if (soft) { gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(level, at + 0.012); }
   else gain.gain.setValueAtTime(level, at);
@@ -122,7 +123,7 @@ function tone(ctx, bus, note, at, end) {
 // A recorded instrument from voices.js plays the note itself; it only needs
 // to be told when. One struck again where playback starts comes in softer.
 function sampled(voice, note, at, end, since) {
-  voice.start(note.pitch, at, end - at, since > TOGETHER || (note.how && note.how !== 'pluck'));
+  voice.start(note.pitch, at, end - at, since > TOGETHER || slurred(note.how));
 }
 
 // Plays the recording's window, the notes, or both, on one clock, so what you

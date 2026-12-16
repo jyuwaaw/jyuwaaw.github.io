@@ -101,6 +101,7 @@ i.pedalKey { background:var(--muted); opacity:.55 }
 .tabBar,.tabStem { stroke:currentColor; stroke-width:1.2 }
 .tabGap { fill:var(--surface) }
 .tabFret { fill:currentColor; font:600 13.5px var(--sans); font-variant-numeric:tabular-nums }
+.tabAngle { font-weight:400 }
 .tabLetters { fill:var(--muted); font:700 12px var(--sans) }
 .tabNumber { fill:var(--muted); font:10px var(--sans); font-variant-numeric:tabular-nums }
 .tabBeam { stroke:currentColor; stroke-width:3.5 }

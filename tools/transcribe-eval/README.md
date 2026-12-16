@@ -95,6 +95,27 @@ Asking for the fingering did not visibly cost notes: g1 scored the same as the C
 
 What this does not show: every clip is in standard tuning, so an altered tuning is untested, and only one has a capo. The capo clip's tab marks three hammer-ons, of which the model marked two. No reference here has a pull-off or a slide.
 
+### Harmonics
+
+A harmonic is a fifth way to sound a note: the string is touched over a fret and not pressed down. The answer gives the pitch that sounds, and `harmonicOn` in `lib/transcribe.mjs` works out the fret from it. A pitch 12, 19, 24 or 28 semitones above the open string (the string at the capo) is a natural harmonic, touched at fret 12, 7, 5 or 4, and the tab writes that fret in angle brackets: `<12>`. Any other pitch more than an octave above the open string is taken as an artificial one, sounding an octave above a fret held down, and the tab writes the held fret with "A.H." over it. A note marked as a harmonic on a string that cannot sound it that way is kept as a plain note.
+
+Checked through Codex at medium with `prompts/agent_tab.txt`, which is `agent.txt` plus the Worker's fingering instructions, one run each:
+
+| Clip | Note F1 | Tuning and capo | Matched notes on the reference's string | Marked as harmonics | Time |
+|---|---|---|---|---|---|
+| g1 | .957 | standard, none: right | 44 of 44 | 0 of 48 | 126 s |
+| g3 | .963 | standard, capo 1: see below | 129 of 129 | 0 of 133 | 124 s |
+| The capo clip above, another 30 seconds of it | .990 | standard, capo 2: right | 98 of 99 | 0 of 100 | 161 s |
+| The opening of a fingerstyle piece that begins in harmonics | no reference | an altered tuning, given as it sounds under the capo: see below | | 47 of 104 | 267 s |
+
+The first three have no harmonics, and none was marked. In the capo clip both hammer-ons of the reference came back as hammer-ons. The fourth is from a video. In its opening the plucking hand works over the twelfth fret (the frames at 1 and 5 seconds), and at 14 seconds the other hand lies flat across the strings without pressing them. The picture is too small to read each note. All 47 marked notes are twelfth-fret harmonics, on strings 1, 3 and 6, and all fall between 0.7 and 16.0 seconds. An earlier run of the same recording, made before the model could mark a harmonic, had 38 of them as notes pressed at the twelfth fret, which is the same pitch. The other 9 it had as the open first string, an octave lower. The spectrum did not settle which run is right about those nine. Like the capo clip, this recording may not be redistributed, so its row cannot be repeated from this repository.
+
+The whole of that piece, 137 seconds in one Codex run at medium, came back with 74 of 554 notes marked. 47 are in the opening again, 46 of them the notes the 30-second run marked. 71 in all are at the twelfth fret, and 3 are artificial, each two thirds of a second after a twelfth-fret harmonic, in a passage an earlier run had itself described as tapped harmonics. Two of the later groups fall where the video shows the fretting hand over the twelfth fret. The run took 27 minutes and 130 steps.
+
+In the fourth clip the video shows a capo on the second fret. The model gave the strings as they sound with the capo on, and no capo. The frets it writes are the same either way, and nothing in the sound separates the two. The same holds for g3: no note in it is below the first fret of its string, so strings held down at the first fret and a capo there sound alike. The model chose the capo, the frets it writes are one lower than the annotation's, and the annotation read here does not say which it was.
+
+What this does not show: there is no reference for any harmonic here, only a picture that agrees in the places looked at. Nearly all of the marked ones are natural harmonics at the twelfth fret. `<7>`, `<5>` and `<4>` are covered by unit tests of the arithmetic and by nothing else, and the three artificial ones are one run's word. Three clips are a small check that harmonics are not marked where there are none. The Worker's deep mode has the same sentences but has not been run with them through the API.
+
 ## Writing the notes on a grid
 
 The score and the tab put every note on a sixteenth. With the grid fixed at the model's tempo, the capo clip went wrong half way through: the model said 127, the player averages about 126.5 and slows in the last bar, and 72 of 112 notes landed on the sixteenth the player's tab has them on. `barGrid` in `lib/transcribe-score.mjs` now looks within one percent of the stated tempo for the one the notes fit best, then lets each chord pull the grid 30% of the way toward itself. That gives 112 of 112, and still 112 with the stated tempo anywhere from 0.8% slow to 0.8% fast, on both 30-second windows of that recording, at the tab's own tempo and at twice it.
@@ -120,14 +141,15 @@ tools/transcribe-eval/run-codex.sh $ROOT refine g1 "steel-string acoustic guitar
 tools/transcribe-eval/run-codex.sh $ROOT agent p5 piano high agent
 tools/transcribe-eval/run-codex.sh $ROOT agent_med p5 piano medium agent
 tools/transcribe-eval/run-codex.sh $ROOT agent_pedal p5 piano medium agent_pedal
+tools/transcribe-eval/run-codex.sh $ROOT agent_tab g3 "steel-string acoustic guitar" medium agent_tab
 
 # The deployed pipeline against the OpenAI API (paid: cents for quick, about a dollar for deep)
 node --env-file=.env.local tools/transcribe-eval/run-worker.mjs $ROOT/clips/g1.wav guitar $ROOT/out/worker_quick/g1.json quick
 node --env-file=.env.local tools/transcribe-eval/run-worker.mjs $ROOT/clips/g2.wav guitar $ROOT/out/worker_deep/g2.json deep
 
 .venv/bin/python tools/transcribe-eval/score.py $ROOT refine agent agent_med worker_quick worker_deep
-.venv/bin/python tools/transcribe-eval/score-tab.py $ROOT worker_deep   # strings, for GuitarSet clips run in deep mode
+.venv/bin/python tools/transcribe-eval/score-tab.py $ROOT worker_deep agent_tab   # strings and the count of harmonics, for GuitarSet clips
 .venv/bin/python tools/transcribe-eval/score-pedal.py $ROOT agent_med agent_pedal   # the pedal and the note endings, for MAESTRO clips
 ```
 
-Keep `$ROOT` outside the repository: the clips and the ground truth sit next to each other there, and a model run must only ever see its own `runs/<system>/<clip>/` directory. `prompts/` holds the six instructions the Codex rows used. The page's example (`src/components/transcribe/example.js`) is the `worker_quick` run of g1.
+Keep `$ROOT` outside the repository: the clips and the ground truth sit next to each other there, and a model run must only ever see its own `runs/<system>/<clip>/` directory. `prompts/` holds the seven instructions the Codex rows used. The page's example (`src/components/transcribe/example.js`) is the `worker_quick` run of g1.

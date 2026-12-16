@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { slurred } from '@/lib/transcribe.mjs';
 import { beamGroups, tabLayout, tabStep, tuningLabel } from '@/lib/transcribe-tab.mjs';
 import styles from './transcribe.module.css';
 
 const HEAD = 26;      // the letters TAB at the start of each line
-const TOP = 46;       // above string 1: bar numbers, and the letters over hammer-ons and slides
+const TOP = 46;       // above string 1: bar numbers, and the letters over hammer-ons, slides and artificial harmonics
 const LINE = 15;      // from one string to the next
 const STEM = 40;      // from string 6 down to the beam
 const PAD = 17;       // after a bar line, before the bar's first note
@@ -18,6 +19,7 @@ const BEAM = BOTTOM + STEM;
 
 // A guitar tab with the strings and frets the model chose: fret numbers on six
 // lines, counted from the capo, and under them the rhythm as stems and beams.
+// A harmonic is the fret it is touched at in angle brackets, as tabs write it.
 // While `player` plays, a playhead follows it; a click asks `onSeek` to play from the nearest event.
 export default function Tab({ notes, sheet, tab, player, onSeek }) {
   const box = useRef(null);
@@ -39,7 +41,12 @@ export default function Tab({ notes, sheet, tab, player, onSeek }) {
   const xAt = (bar, at) => HEAD + (bar % perLine) * barWidth + PAD + at * (barWidth - PAD - 3) / barSteps;
   const x = event => xAt(event.bar, event.at);
   const lineOf = event => Math.floor(event.bar / perLine);
-  const marked = events.some(event => event.notes.some(note => note.how !== 'pluck'));
+  const some = test => events.some(event => event.notes.some(test));
+  const legend = [
+    some(note => slurred(note.how)) && 'H 击弦，P 勾弦，sl. 滑音',
+    some(note => note.how === 'harmonic') && '<12> 是泛音：手指在那一品上轻触琴弦，不按下去',
+    some(note => note.artificial) && 'A.H. 是人工泛音：按住括号里的品，在高十二品处轻触',
+  ].filter(Boolean);
 
   useEffect(() => {
     const lines = heads.current;
@@ -77,7 +84,7 @@ export default function Tab({ notes, sheet, tab, player, onSeek }) {
   return <div className={styles.tab}>
     <p className={styles.tabHead}>
       {tab.capo ? `变调夹夹在 ${tab.capo} 品` : '不用变调夹'} · {tuningLabel(tab.tuning)}
-      {tab.capo ? ' · 数字是从变调夹数起的品位' : ''}{marked ? ' · H 击弦，P 勾弦，sl. 滑音' : ''}
+      {tab.capo ? ' · 数字是从变调夹数起的品位' : ''}{legend.map(line => ' · ' + line)}
     </p>
     <div ref={box} className={styles.tabLines + (onSeek ? ' ' + styles.tabSeek : '')}>
       {lines.map((first, line) => {
@@ -106,7 +113,8 @@ export default function Tab({ notes, sheet, tab, player, onSeek }) {
             const stemEnd = event.value >= 8 ? BEAM - 15 : BEAM;
             return <g key={i}>
               {event.notes.map(note => {
-                const text = String(note.fret);
+                const harmonic = note.how === 'harmonic';
+                const text = harmonic ? `<${note.fret}>` : String(note.fret);
                 // Where a hammer-on, pull-off or slide starts: the note before it on the string, when that is close by on this line.
                 const origin = note.from >= 0 && lineOf(events[note.from]) === line ? events[note.from] : null;
                 const from = origin && at - x(origin) <= barWidth / 2 ? origin : null;
@@ -115,8 +123,11 @@ export default function Tab({ notes, sheet, tab, player, onSeek }) {
                 const lean = before === undefined || note.fret >= before ? 3 : -3;
                 return <g key={note.string}>
                   <rect className={styles.tabGap} x={at - text.length * 4 - 1.5} y={y(note.string) - 7} width={text.length * 8 + 3} height="14" />
-                  <text className={styles.tabFret} x={at} y={y(note.string) + 4.8} textAnchor="middle">{text}</text>
-                  {note.how !== 'pluck' && <>
+                  <text className={styles.tabFret} x={at} y={y(note.string) + 4.8} textAnchor="middle">
+                    {harmonic ? <><tspan className={styles.tabAngle}>&lt;</tspan>{note.fret}<tspan className={styles.tabAngle}>&gt;</tspan></> : text}
+                  </text>
+                  {note.artificial && <text className={styles.tabMark} x={at} y={TOP - 20} textAnchor="middle">A.H.</text>}
+                  {slurred(note.how) && <>
                     {note.how === 'slide'
                       ? <line className={styles.tabArc} x1={left + 7} x2={at - 7} y1={y(note.string) + lean} y2={y(note.string) - lean} />
                       // An arc over the two numbers, low enough to clear the string above.
