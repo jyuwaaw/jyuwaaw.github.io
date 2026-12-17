@@ -79,7 +79,7 @@ export default function PianoRoll({ notes, ghosts = [], seconds, pedal, rung, pl
       {rung?.map((note, i) => note.offset > notes[i].offset && <rect key={'r' + i} className={styles.rung} rx="1.5"
         {...bar({ ...note, onset: notes[i].offset })} />)}
       {notes.map((note, i) => <rect key={i} className={styles[note.source] || styles.kept} rx="1.5" {...bar(note)}>
-        <title>{noteName(note.pitch)} · {note.onset.toFixed(2)}s</title>
+        <title>{`${noteName(note.pitch)} · ${note.onset.toFixed(2)}s`}</title>
       </rect>)}
       <line ref={head} className={styles.playhead} x1="0" x2="0" y1={TOP - 4} y2={bottom} style={{ visibility: 'hidden' }} />
     </svg>

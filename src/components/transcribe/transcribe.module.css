@@ -3,7 +3,8 @@
 .page h1 span { color:var(--accent) }
 .intro { margin:18px 0 36px; color:var(--muted); max-width:36em }
 .stats { margin:-14px 0 26px }
-.panelTabs { display:flex; gap:8px; margin-bottom:24px; border-bottom:1px solid var(--border) }
+.panelBar { display:flex; align-items:center; justify-content:space-between; gap:8px 16px; margin-bottom:24px; border-bottom:1px solid var(--border) }
+.panelTabs { display:flex; gap:8px }
 .page .panelTabs button { color:var(--muted); border:0; border-radius:0; border-bottom:3px solid transparent; background:transparent }
 .page .panelTabs button[aria-selected=true] { border-bottom-color:var(--accent); color:var(--text); font-weight:650 }
 .page button { font:inherit; color:inherit; cursor:pointer; border:1px solid var(--border-2); border-radius:9px; background:var(--surface-2); padding:8px 14px }
@@ -62,7 +63,8 @@
 .views button[aria-pressed=true] { border-color:var(--accent); color:var(--accent) }
 
 .roll { overflow-x:auto; border-radius:12px; background:var(--bg); border:1px solid var(--border) }
-.roll svg { display:block; cursor:pointer }
+/* Wider than its box, it scrolls: the site's rule that keeps images inside their column would cut it off instead. */
+.roll svg { display:block; max-width:none; cursor:pointer }
 .blackRow { fill:var(--surface-2); opacity:.55 }
 .octave { stroke:var(--border-2); stroke-width:1 }
 .second { stroke:var(--border); stroke-width:1; opacity:.5 }
@@ -94,7 +96,7 @@ i.pedalKey { background:var(--muted); opacity:.55 }
 .tab { color:var(--text) }
 .tabHead { margin-bottom:10px; color:var(--muted); font-size:.86rem; line-height:1.6 }
 .tabLines { overflow-x:auto }
-.tabLines svg { display:block; margin-bottom:10px }
+.tabLines svg { display:block; max-width:none; margin-bottom:10px }
 .tabSeek svg { cursor:pointer }
 .tabTip { color:var(--muted); font-size:.84rem; text-align:right }
 .tabString { stroke:var(--faint); stroke-width:1 }
@@ -128,6 +130,25 @@ i.pedalKey { background:var(--muted); opacity:.55 }
 .about th { color:var(--muted); font-weight:600; font-size:.84rem }
 .about td:last-child,.about th:last-child { text-align:right; padding-right:0; white-space:nowrap }
 .about small { display:block; margin-top:10px; color:var(--muted); font-size:.84rem; line-height:1.65 }
+
+/* The library: its list, and the page of one piece. */
+.libraryLink { padding:8px 2px; color:var(--muted); font-size:.92rem; white-space:nowrap }
+.libraryLink:hover { color:var(--accent) }
+.crumbs { margin-bottom:14px; color:var(--muted); font-size:.9rem }
+.crumbs a,.intro a,.pieceFacts a,.pieceNext a { text-decoration:underline; text-underline-offset:3px }
+.page h1.pieceTitle { font:650 clamp(30px,4.4vw,52px)/1.15 var(--sans); letter-spacing:-.03em; text-wrap:balance }
+.shelf { margin:34px 0 4px; color:var(--muted); font-size:.86rem; font-weight:600; letter-spacing:.04em }
+.pieces { list-style:none; padding:0; margin:0 }
+.pieces li { border-bottom:1px solid var(--border) }
+.pieces a { display:flex; align-items:baseline; justify-content:space-between; gap:6px 24px; flex-wrap:wrap; padding:16px 0 }
+.pieces a:hover strong { color:var(--accent) }
+.pieceName { display:flex; flex-direction:column; gap:3px; min-width:0 }
+.pieceName strong { font-size:1.08rem; font-weight:650; overflow-wrap:anywhere }
+.pieceName small,.pieceSize { color:var(--muted); font-size:.86rem }
+.pieceSize { font-variant-numeric:tabular-nums; white-space:nowrap }
+.pieceFacts { max-width:46em; margin-top:26px; padding-left:1.2em; color:var(--body-text); font-size:.92rem; line-height:1.75 }
+.pieceFacts li + li { margin-top:6px }
+.pieceNext { margin-top:26px }
 
 @media(max-width:700px) {
   .page { padding-top:42px }
