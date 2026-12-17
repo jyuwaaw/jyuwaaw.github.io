@@ -19,7 +19,15 @@
     // A piano's deep run also works out the sustain pedal. Through Codex that took 2–3.5 minutes
     // longer a clip; "off" leaves the pedal out.
     "TRANSCRIBE_PEDAL": "on",
-    "TRANSCRIBE_DEEP_DAILY_LIMIT": "3"
+    "TRANSCRIBE_DEEP_DAILY_LIMIT": "3",
+    // A launch: more runs a day at first, back to the two counts above by itself.
+    // TRANSCRIBE_LAUNCH is the first day (YYYY-MM-DD, a UTC day, which starts at 08:00 in Beijing);
+    // empty means no launch. Each step is "<days from the launch>:<quick>/<deep>".
+    // At the most each run has cost (14 cents quick, $1.33 deep at high effort) these steps allow
+    // $23 a day for three days, $15 for four and $11 for seven: about $206 in two weeks if every
+    // run were used, against $115 at the usual counts.
+    "TRANSCRIBE_LAUNCH": "2026-12-19",
+    "TRANSCRIBE_LAUNCH_LIMITS": "3:90/8,7:60/5,14:40/4"
   },
   "d1_databases": [{
     "binding": "QUADRANT_DB",

@@ -20,6 +20,27 @@ import {
 // 30 s of 24 kHz 16-bit mono is 1.44 MB, 1.92 MB as base64, plus the note rows.
 export const MAX_BODY = 3 * 1024 * 1024;
 const WAV_PREFIX = 'data:audio/wav;base64,';
+
+// How many quick and deep runs a UTC day allows. A launch raises the counts for its first days and
+// brings them back down by itself. TRANSCRIBE_LAUNCH is the day it starts (YYYY-MM-DD, a UTC day) and
+// TRANSCRIBE_LAUNCH_LIMITS lists steps as "<days>:<quick>/<deep>": "3:90/8,7:60/5,14:40/4" allows 90
+// quick and 8 deep runs on each of the first three days, 60 and 5 until a week has passed, 40 and 4
+// until two weeks have, and the usual counts before the launch and after the last step.
+// A count that is usually zero stays zero, so the switch for deep runs keeps working, and settings
+// that cannot be read leave the usual counts.
+const DAY_MS = 24 * 60 * 60 * 1000;
+export function dailyLimits(env, now = new Date()) {
+  const usual = { quick: Number(env.TRANSCRIBE_DAILY_LIMIT), deep: Number(env.TRANSCRIBE_DEEP_DAILY_LIMIT) };
+  const launch = /^\d{4}-\d{2}-\d{2}$/.test(env.TRANSCRIBE_LAUNCH || '') ? Date.parse(env.TRANSCRIBE_LAUNCH + 'T00:00:00Z') : NaN;
+  const day = Math.floor((now - launch) / DAY_MS);
+  if (!(day >= 0)) return usual;
+  const steps = String(env.TRANSCRIBE_LAUNCH_LIMITS || '').split(',').map(step => /^\s*(\d+)\s*:\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(step));
+  if (steps.some(step => !step)) return usual;
+  const step = steps.map(([, days, quick, deep]) => ({ days: Number(days), quick: Number(quick), deep: Number(deep) }))
+    .sort((a, b) => a.days - b.days).find(step => day < step.days);
+  if (!step) return usual;
+  return { quick: usual.quick > 0 ? step.quick : usual.quick, deep: usual.deep > 0 ? step.deep : usual.deep };
+}
 const FILE_NAME = 'recording.wav';
 
 const describe = (anchor, about) => `Then describe the music so the notes can be written as a score:

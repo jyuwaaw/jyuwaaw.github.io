@@ -122,15 +122,15 @@ export default {
         if (!input) return reply(400, { error: `需要一段 ${MAX_SECONDS} 秒以内的录音和识别到的音符。` });
         // Deep runs cost about thirty times a quick one, so they have their own, smaller daily count.
         const deep = input.mode === 'deep';
-        const deepLimit = Number(env.TRANSCRIBE_DEEP_DAILY_LIMIT);
-        const limit = deep ? deepLimit : Number(env.TRANSCRIBE_DAILY_LIMIT);
+        const limits = transcribe.dailyLimits(env);
+        const limit = deep ? limits.deep : limits.quick;
         if (!env.QUADRANT_DB || !(limit > 0)) return reply(503, { error: deep ? '精扒还没有开放。' : '扒谱还没有配置好。' });
         if (!await takeDailySlot(env.QUADRANT_DB, limit, new Date(), deep ? 'transcribe-deep:' : 'transcribe:')) {
           return reply(429, { error: deep ? '今天的精扒额度用完了，明天再来。' : '今天的额度用完了，明天再来。' });
         }
         const { status, result, error } = await transcribe.start(input, env);
         // The page offers a deep run only where one is switched on.
-        return reply(status, result ? { ...result, deep: deepLimit > 0 } : { error });
+        return reply(status, result ? { ...result, deep: limits.deep > 0 } : { error });
       } catch {
         return reply(502, { error: '暂时扒不了，请稍后重试。' });
       }
