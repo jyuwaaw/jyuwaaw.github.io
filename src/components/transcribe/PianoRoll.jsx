@@ -38,6 +38,18 @@ export default function PianoRoll({ notes, ghosts = [], seconds, pedal, rung, pl
   const bar = note => ({ x: x(note.onset), y: y(note.pitch) + 0.5, height: rowHeight - 1,
     width: Math.max(2.5, (Math.min(note.offset, seconds) - note.onset) * perSecond - 1) });
 
+  // A piece that opens with silence would show an empty first screen where the roll scrolls,
+  // so it opens at its first note. Once per piece: scrolling back afterwards stays put.
+  const first = notes.reduce((time, note) => Math.min(time, note.onset), Infinity);
+  const piece = `${notes.length}:${first}`;
+  const opened = useRef(null);
+  useEffect(() => {
+    const box = scroller.current;
+    if (!room || opened.current === piece) return;
+    opened.current = piece;
+    if (Number.isFinite(first) && x(first) > box.clientWidth * 0.6) box.scrollLeft = x(first) - GUTTER - 20;
+  }, [room, piece]);
+
   useEffect(() => {
     const line = head.current;
     if (!player) { line.style.visibility = 'hidden'; return; }
