@@ -21,6 +21,19 @@
 .row span { font-size:14px; color:var(--muted); font-variant-numeric:tabular-nums }
 .page .drop { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; min-height:216px; gap:5px; border-style:dashed; background:var(--surface) }
 .plus { font:40px var(--sans); color:var(--accent) }
+.pick { display:grid; gap:10px }
+.page .mic { display:flex; align-items:center; justify-content:center; gap:9px; width:100%; min-height:48px; background:var(--surface) }
+.dot { flex:none; width:10px; height:10px; border-radius:50%; background:var(--workshop-red) }
+.dot[data-live=true] { animation:take 1.2s ease-in-out infinite }
+@keyframes take { 50% { opacity:.25 } }
+@media (prefers-reduced-motion:reduce) { .dot[data-live=true] { animation:none } }
+/* A take from the microphone in progress, where the file was. */
+.recorder { min-height:216px; padding:18px 18px 20px; border:1px solid var(--border-2); border-radius:9px; background:var(--surface) }
+.recorder h2 { display:flex; align-items:center; gap:9px }
+.meter { height:10px; border-radius:5px; background:var(--surface-2); overflow:hidden }
+.meter i { display:block; height:100%; border-radius:5px; background:var(--accent); transition:width .08s linear }
+.page .keep { background:var(--text); color:var(--surface); border-color:transparent; font-weight:650 }
+.advice { margin:12px 0 0; color:var(--workshop-red); font-size:.86rem }
 .drop small,.hint { color:var(--muted); font-size:.84rem }
 .hint { margin:14px 0; line-height:1.7 }
 .wave { display:block; width:100%; height:72px; border-radius:9px; background:var(--surface-2) }

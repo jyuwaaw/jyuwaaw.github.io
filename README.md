@@ -236,7 +236,7 @@ site origin in the development Worker's `ALLOWED_ORIGINS`. Each new analysis cal
 
 ## By Ear
 
-Open `/transcribe/` for By Ear: a recording of a solo guitar or piano, at most 30 seconds of it, comes back as a piano roll, a score (with tab for guitar) and a MIDI file.
+Open `/transcribe/` for By Ear: a recording of a solo guitar or piano, at most 30 seconds of it at a time, comes back as a piano roll, a score (with tab for guitar) and a MIDI file. The recording can be an audio file, a video or a screen recording (only its sound is decoded, by the browser), or a take from the microphone made on the page, with the browser's speech clean-up switched off. `lib/transcribe-input.mjs` has the limits; `record.js`, `Recorder.jsx` and `public/transcribe/take.js` are the microphone. A video's sound is read out of the file by `lib/transcribe-sound-track.mjs` rather than by the browser, because Safari's decoder does not open a `.mov`, which is what an iPhone hands a page, and because this way a video of any size can be used: only its index and its sound are read.
 
 - The notes are first found in the browser by [Basic Pitch](https://github.com/spotify/basic-pitch-ts) (`public/models/basic-pitch/`, Apache-2.0). Nothing is uploaded for this.
 - **Quick**, the default: the window and those notes go to the Worker's `/transcribe`, where one GPT-6.3 Astra call corrects them and names tempo, meter and key. About 20 seconds and 3 to 14 cents.

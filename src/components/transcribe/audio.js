@@ -1,9 +1,10 @@
 // Everything the page does with sound: decode a file, cut and resample the
 // window to transcribe, encode it for upload, and play it back next to the notes.
 import { slurred } from '@/lib/transcribe.mjs';
+import { fileRefusal, kindOf } from '@/lib/transcribe-input.mjs';
+import { findSoundTrack } from '@/lib/transcribe-sound-track.mjs';
 import { hertzOf, pluckedString } from '@/lib/transcribe-pluck.mjs';
 
-const MAX_FILE_BYTES = 40 * 1024 * 1024;
 // Notes this close to where playback starts are played from their beginning.
 const TOGETHER = 0.03;
 let context;
@@ -12,17 +13,75 @@ export function audioContext() {
   return context;
 }
 
-export async function decode(arrayBuffer) {
+const UNREADABLE = '这个文件读不出声音，换成 MP3、M4A 或 WAV 试试。';
+// A screen recording made with the sound off looks like any other video.
+const NO_SOUND = '这个视频里没读到声音。可能录的时候没录上声音，或者是浏览器不认识的格式：换成 MP4，或者只导出声音再试。';
+
+export async function decode(arrayBuffer, unreadable = UNREADABLE) {
   let buffer;
   try { buffer = await audioContext().decodeAudioData(arrayBuffer); }
-  catch { throw new Error('这个文件读不出声音，换成 MP3、M4A 或 WAV 试试。'); }
+  catch { throw new Error(unreadable); }
   if (buffer.duration < 1) throw new Error('录音太短了，至少要 1 秒。');
   return buffer;
 }
 
+// How long a file plays, read from its header by a media element without
+// decoding it. Null when the browser cannot tell, or takes too long to.
+function playingTime(file) {
+  return new Promise(resolve => {
+    const element = document.createElement('video');
+    const url = URL.createObjectURL(file);
+    function done(seconds) {
+      clearTimeout(timer);
+      element.onloadedmetadata = element.onerror = null;
+      element.removeAttribute('src');
+      element.load();
+      URL.revokeObjectURL(url);
+      resolve(Number.isFinite(seconds) ? seconds : null);
+    }
+    const timer = setTimeout(() => done(null), 1500);
+    element.preload = 'metadata';
+    element.muted = true;
+    element.onloadedmetadata = () => done(element.duration);
+    element.onerror = () => done(null);
+    element.src = url;
+  });
+}
+
+// A video's sound track, read out of the file on its own and decoded. Null
+// when that cannot be done, or when what comes out is not as long as the
+// file's index said, which would mean the track was put together wrong.
+async function decodeSoundTrack(file) {
+  const track = await findSoundTrack({ size: file.size, read: (start, end) => file.slice(start, end).arrayBuffer() });
+  if (!track) return null;
+  const tooLong = fileRefusal({ size: 0, seconds: track.seconds });
+  if (tooLong) throw new Error(tooLong);
+  try {
+    const buffer = await audioContext().decodeAudioData((await track.read()).buffer);
+    return Math.abs(buffer.duration - track.seconds) < 1 + track.seconds / 50 ? buffer : null;
+  } catch { return null; }
+}
+
+// The sound of a recording, or of a video or screen recording. Of a video only
+// the sound is decoded; the picture is never looked at.
 export async function decodeFile(file) {
-  if (file.size > MAX_FILE_BYTES) throw new Error('文件太大了，请先剪一段 40 MB 以内的录音。');
-  return decode(await file.arrayBuffer());
+  const kind = kindOf(file);
+  const tooLong = fileRefusal({ size: 0, seconds: await playingTime(file) });
+  if (tooLong) throw new Error(tooLong);
+  if (kind === 'video') {
+    const buffer = await decodeSoundTrack(file);
+    if (buffer) {
+      if (buffer.duration < 1) throw new Error('录音太短了，至少要 1 秒。');
+      return buffer;
+    }
+  }
+  // Anything else goes to the browser whole, so it has to fit in memory.
+  const tooBig = fileRefusal({ size: file.size, kind });
+  if (tooBig) throw new Error(tooBig);
+  let bytes;
+  try { bytes = await file.arrayBuffer(); }
+  catch { throw new Error('文件没能读进来，请再试一次。'); }
+  return decode(bytes, kind === 'video' ? NO_SOUND : UNREADABLE);
 }
 
 // One window of the recording, mixed to mono at the given rate.

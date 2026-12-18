@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   MAX_CANDIDATES, MAX_SECONDS, UPLOAD_SAMPLE_RATE, applyCorrections, candidateNotes, instruments,
 } from '@/lib/transcribe.mjs';
+import { ACCEPT, kindOf, takeAdvice, takeGain } from '@/lib/transcribe-input.mjs';
 import { LIBRARY_PATH } from '@/lib/transcribe-library.mjs';
-import { decode, decodeFile, monoWindow, peaks, play, wavDataUrl } from './audio.js';
+import { audioContext, decode, decodeFile, monoWindow, peaks, play, wavDataUrl } from './audio.js';
 import About from './About.jsx';
+import Recorder from './Recorder.jsx';
 import ResultView from './ResultView.jsx';
 import ToyStats from '../ToyStats.jsx';
 import { example } from './example.js';
@@ -73,13 +75,14 @@ async function waitFor(id, count, { every, limit, alive }) {
 
 export default function Transcriber({ statsId }) {
   const [panel, setPanel] = useState('tool');
-  const [track, setTrack] = useState(null);       // the visitor's recording: { name, buffer, wave }
+  const [track, setTrack] = useState(null);       // the visitor's recording: { name, buffer, wave }, `live` when it came from the microphone
   const [start, setStart] = useState(0);          // where the window to transcribe begins
   const [instrument, setInstrument] = useState('guitar');
-  const [busy, setBusy] = useState('');           // '', reading, detecting, correcting, deep
+  const [busy, setBusy] = useState('');           // '', reading, recording, detecting, correcting, deep
   const [progress, setProgress] = useState(0);
   const [waited, setWaited] = useState(0);
   const [error, setError] = useState('');
+  const [advice, setAdvice] = useState('');       // what to do better next time, about a take just recorded
   const [result, setResult] = useState(exampleResult);
   const [auditioning, setAuditioning] = useState(false);  // the chosen window is playing
   const [dragging, setDragging] = useState(false);
@@ -114,17 +117,39 @@ export default function Transcriber({ statsId }) {
   function show(next) { stop(); setResult(next); }
 
   const choose = useCallback(async files => {
-    const file = files.find(f => f.type.startsWith('audio/') || f.type.startsWith('video/') || /\.(mp3|m4a|wav|flac|ogg|aac|opus)$/i.test(f.name));
-    if (!file || working) { if (!file && files.length) setError('请放一个音频文件。'); return; }
+    const file = files.find(kindOf);
+    if (!file || working) { if (!file && files.length) setError('请放一个有声音的文件：录音、视频或录屏。'); return; }
     run.current++;
     stop(); setError(''); setBusy('reading');
     try {
       const buffer = await decodeFile(file);
       setTrack({ name: file.name.replace(/\.[^.]+$/, ''), buffer, wave: peaks(buffer, WAVE_BARS) });
-      setStart(0); setResult(null); sent.current = null;
+      setStart(0); setResult(null); setAdvice(''); sent.current = null;
     } catch (err) { setError(err.message); }
     finally { setBusy(''); }
   }, [working, stop]);
+
+  // A take from the microphone becomes the recording, the same as a chosen file.
+  function recordTake() {
+    if (working) return;
+    run.current++;
+    // Inside the click: Safari only lets sound start from one.
+    audioContext().resume();
+    stop(); setError(''); setBusy('recording');
+  }
+  function keepTake(buffer) {
+    setBusy('');
+    if (buffer.duration < 1) { setError('录音太短了，至少要 1 秒。'); return; }
+    // Judged as it came in, then brought up to a normal level if it was quiet.
+    const samples = buffer.getChannelData(0).slice();
+    const said = takeAdvice(samples);
+    const gain = takeGain(samples);
+    if (gain > 1) buffer.copyToChannel(samples.map(sample => sample * gain), 0);
+    const now = new Date();
+    const name = `麦克风录音 ${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
+    setTrack({ name, buffer, wave: peaks(buffer, WAVE_BARS), live: true });
+    setStart(0); setResult(null); setAdvice(said); sent.current = null;
+  }
 
   useEffect(() => {
     const isFiles = event => Array.from(event.dataTransfer?.types || []).includes('Files');
@@ -219,12 +244,13 @@ export default function Transcriber({ statsId }) {
   }
   function reset() {
     cancel();
-    stop(); setTrack(null); setError(''); sent.current = null;
+    stop(); setTrack(null); setError(''); setAdvice(''); sent.current = null;
     setResult(exampleResult); setInstrument('guitar');
   }
 
   let status = '';
   if (busy === 'reading') status = '正在读取录音…';
+  if (busy === 'recording') status = '正在录音…';
   if (busy === 'detecting') status = progress > 0 ? `本机识别音符… ${Math.round(progress * 100)}%` : '正在加载识别模型（约 1 MB）…';
   if (busy === 'correcting') status = `模型在听并校对… ${waited} 秒（通常 15–40 秒）`;
   // A piano's deep run also works out the pedal, which took it a few minutes longer.
@@ -232,9 +258,9 @@ export default function Transcriber({ statsId }) {
   if (busy === 'deep') status = `精扒中… 已用 ${clock(waited)}（通常 ${deepTakes}）`;
 
   return <section lang="zh-CN" className={'wrap ' + styles.page}>
-    {dragging && <div className={styles.dropOverlay} aria-hidden="true"><strong>松开即可放入录音</strong></div>}
+    {dragging && <div className={styles.dropOverlay} aria-hidden="true"><strong>松开即可放入</strong></div>}
     <h1 lang="en">By Ear<span>.</span></h1>
-    <p className={styles.intro}>放一段 {MAX_SECONDS} 秒以内的吉他或钢琴独奏，扒出每个音：卷帘、五线谱、六线谱和 MIDI。</p>
+    <p className={styles.intro}>放一段吉他或钢琴独奏：录音、视频、录屏都行，也可以现场录。每次扒其中 {MAX_SECONDS} 秒，扒出每个音：卷帘、五线谱、六线谱和 MIDI。</p>
     {statsId && <ToyStats statsId={statsId} title="By Ear" countVisit viewsLabel="{n} 次访问" className={styles.stats} />}
     <div className={styles.panelBar}><div className={styles.panelTabs} role="tablist" aria-label="扒谱器">
       {[['tool', '扒谱'], ['about', '怎么做到的']].map(([id, label]) => <button key={id} type="button" role="tab" id={id + '-tab'}
@@ -250,17 +276,24 @@ export default function Transcriber({ statsId }) {
     <div id="about-panel" role="tabpanel" aria-labelledby="about-tab" hidden={panel !== 'about'}><About /></div>
     <div id="tool-panel" role="tabpanel" aria-labelledby="tool-tab" hidden={panel !== 'tool'}>
       <section className={styles.source} aria-label="录音">
-        <input ref={input} type="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg,.aac,.opus" hidden onChange={event => {
+        <input ref={input} type="file" accept={ACCEPT} hidden onChange={event => {
           const files = Array.from(event.target.files);
           event.target.value = '';
           choose(files);
         }} />
-        {!track ? <button type="button" className={styles.drop} disabled={working} onClick={() => input.current.click()}>
-          <span className={styles.plus} aria-hidden="true">＋</span>
-          <strong>{busy === 'reading' ? '正在读取…' : '选择一段录音'}</strong>
-          <small>也可以直接拖进来 · MP3 / M4A / WAV</small>
-          <small>独奏最准；乐队和人声混在一起的扒不好</small>
-        </button> : <div className={styles.take}>
+        {busy === 'recording' ? <Recorder onTake={keepTake} onCancel={() => setBusy('')}
+          onFail={message => { setBusy(''); setError(message); }} />
+        : !track ? <div className={styles.pick}>
+          <button type="button" className={styles.drop} disabled={working} onClick={() => input.current.click()}>
+            <span className={styles.plus} aria-hidden="true">＋</span>
+            <strong>{busy === 'reading' ? '正在读取…' : '选一个文件'}</strong>
+            <small>录音、视频、录屏都行，也可以直接拖进来</small>
+            <small>视频只取声音 · 独奏最准，乐队和人声混在一起的扒不好</small>
+          </button>
+          <button type="button" className={styles.mic} disabled={working} onClick={recordTake}>
+            <span className={styles.dot} aria-hidden="true" />用麦克风现场录一段
+          </button>
+        </div> : <div className={styles.take}>
           <div className={styles.row}>
             <h2>{track.name}</h2>
             <span>{clock(start)} – {clock(start + length)} / {clock(track.buffer.duration)}</span>
@@ -284,9 +317,11 @@ export default function Transcriber({ statsId }) {
           </label>}
           <div className={styles.tools}>
             <button type="button" onClick={() => auditioning ? stop() : audition()}>{auditioning ? '停止' : '试听这一段'}</button>
-            <button type="button" disabled={working} onClick={() => input.current.click()}>换一段录音</button>
+            <button type="button" disabled={working} onClick={() => input.current.click()}>换一个文件</button>
+            <button type="button" disabled={working} onClick={recordTake}>{track.live ? '重录' : '现场录'}</button>
             <button type="button" disabled={busy === 'reading' || busy === 'detecting'} onClick={reset}>看示例</button>
           </div>
+          {advice && <p className={styles.advice}>{advice}</p>}
         </div>}
         <div className={styles.setup}>
           <div className={styles.row}><h2>这是什么乐器</h2></div>
@@ -297,7 +332,7 @@ export default function Transcriber({ statsId }) {
           <p className={styles.hint}>音符先在你的浏览器里识别，不上传。点「开始扒谱」后，选中的这段录音和识别到的音符会发给 OpenAI 的模型校对。</p>
           {error && <p role="alert" className={styles.error}>{error}</p>}
           <button type="button" className={styles.action} disabled={!track || working} onClick={transcribe}>
-            {status || (track ? '开始扒谱' : '先选一段录音')}
+            {status || (track ? '开始扒谱' : '先放一段录音')}
           </button>
           {(busy === 'correcting' || busy === 'deep') && <button type="button" className={styles.cancel} onClick={cancel}>不等了</button>}
         </div>
