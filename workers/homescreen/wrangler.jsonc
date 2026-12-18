@@ -8,7 +8,26 @@
     "QUADRANT_MODEL": "gpt-6.2-sol",
     "QUADRANT_EFFORT": "medium",
     // About $4 a day at ~4 cents per call with gpt-6.2-sol.
-    "QUADRANT_DAILY_LIMIT": "100"
+    "QUADRANT_DAILY_LIMIT": "100",
+    // Quick transcription: 3 to 14 cents a call with gpt-6.3-astra, so $1–4 a day at most.
+    "TRANSCRIBE_MODEL": "gpt-6.3-astra",
+    "TRANSCRIBE_EFFORT": "medium",
+    "TRANSCRIBE_DAILY_LIMIT": "30",
+    // Deep transcription: about $1 a call (measured $1.04 for a 25 s clip) and several
+    // minutes each. "0" switches it off, and the page then stops offering it.
+    "TRANSCRIBE_DEEP_EFFORT": "medium",
+    // A piano's deep run also works out the sustain pedal. Through Codex that took 2–3.5 minutes
+    // longer a clip; "off" leaves the pedal out.
+    "TRANSCRIBE_PEDAL": "on",
+    "TRANSCRIBE_DEEP_DAILY_LIMIT": "3",
+    // A launch: more runs a day at first, back to the two counts above by itself.
+    // TRANSCRIBE_LAUNCH is the first day (YYYY-MM-DD, a UTC day, which starts at 08:00 in Beijing);
+    // empty means no launch. Each step is "<days from the launch>:<quick>/<deep>".
+    // At the most each run has cost (14 cents quick, $1.33 deep at high effort) these steps allow
+    // $23 a day for three days, $15 for four and $11 for seven: about $206 in two weeks if every
+    // run were used, against $115 at the usual counts.
+    "TRANSCRIBE_LAUNCH": "2026-12-19",
+    "TRANSCRIBE_LAUNCH_LIMITS": "3:90/8,7:60/5,14:40/4"
   },
   "d1_databases": [{
     "binding": "QUADRANT_DB",
@@ -17,6 +36,8 @@
     "migrations_dir": "migrations"
   }],
   "ratelimits": [
-    { "name": "REVIEW_LIMIT", "namespace_id": "1849", "simple": { "limit": 5, "period": 60 } }
+    { "name": "REVIEW_LIMIT", "namespace_id": "1849", "simple": { "limit": 5, "period": 60 } },
+    // /transcribe/result is polled every few seconds while one transcription runs.
+    { "name": "POLL_LIMIT", "namespace_id": "1850", "simple": { "limit": 40, "period": 60 } }
   ]
 }

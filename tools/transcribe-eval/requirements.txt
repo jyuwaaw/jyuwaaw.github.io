@@ -1,0 +1,10 @@
+# For prep-data.py, basic-pitch.py and score.py (Python 3.11).
+mir_eval
+pretty_midi
+numpy
+scipy
+soundfile
+remotezip
+requests
+basic-pitch
+setuptools<81  # resampy, a basic-pitch dependency, still imports pkg_resources

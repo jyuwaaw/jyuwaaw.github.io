@@ -2,6 +2,7 @@
 // One toy: what it is, a still of what it makes, and how it is doing.
 import ToyStats from './ToyStats.jsx';
 import RoastPreview from './roast/RoastPreview.astro';
+import TranscribePreview from './transcribe/TranscribePreview.astro';
 import { toyStatsId } from '@/lib/toys.mjs';
 
 interface Props {
@@ -25,6 +26,7 @@ const Heading = `h${level}` as 'h2' | 'h3';
       <span class="toy-open">Open toy →{toy.language && <small lang="zh-CN">{toy.language}</small>}</span>
     </div>
     {toy.preview === 'roast' && <div class="toy-preview"><RoastPreview /></div>}
+    {toy.preview === 'transcribe' && <div class="toy-preview"><TranscribePreview /></div>}
   </a>
   {hasStats && (eager
     ? <ToyStats client:load statsId={statsId} title={toy.title} />

@@ -1,0 +1,172 @@
+.page { padding-top:clamp(48px,7vw,96px); padding-bottom:80px }
+.page h1 { font:400 clamp(42px,6.6vw,88px)/1.04 var(--display); letter-spacing:-.052em }
+.page h1 span { color:var(--accent) }
+.intro { margin:18px 0 36px; color:var(--muted); max-width:36em }
+.stats { margin:-14px 0 26px }
+.panelBar { display:flex; align-items:center; justify-content:space-between; gap:8px 16px; margin-bottom:24px; border-bottom:1px solid var(--border) }
+.panelTabs { display:flex; gap:8px }
+.page .panelTabs button { color:var(--muted); border:0; border-radius:0; border-bottom:3px solid transparent; background:transparent }
+.page .panelTabs button[aria-selected=true] { border-bottom-color:var(--accent); color:var(--text); font-weight:650 }
+.page button { font:inherit; color:inherit; cursor:pointer; border:1px solid var(--border-2); border-radius:9px; background:var(--surface-2); padding:8px 14px }
+.page button:hover:not(:disabled) { border-color:var(--accent) }
+.page button:disabled { opacity:.48; cursor:default }
+.page :focus-visible { outline:3px solid var(--accent); outline-offset:3px }
+.dropOverlay { position:fixed; inset:10px; z-index:100; display:grid; place-items:center; border:3px dashed var(--accent); border-radius:16px; background:color-mix(in srgb,var(--bg) 82%,transparent); pointer-events:none }
+.dropOverlay strong { padding:12px 20px; border-radius:9px; background:var(--surface); color:var(--text); font-size:1.25rem }
+
+/* The recording and what to do with it, side by side. */
+.source { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:clamp(20px,5vw,70px); align-items:start }
+.row { display:flex; align-items:baseline; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:14px }
+.row h2 { font-size:.92rem; letter-spacing:.03em; overflow-wrap:anywhere }
+.row span { font-size:14px; color:var(--muted); font-variant-numeric:tabular-nums }
+.page .drop { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; min-height:216px; gap:5px; border-style:dashed; background:var(--surface) }
+.plus { font:40px var(--sans); color:var(--accent) }
+.pick { display:grid; gap:10px }
+.page .mic { display:flex; align-items:center; justify-content:center; gap:9px; width:100%; min-height:48px; background:var(--surface) }
+.dot { flex:none; width:10px; height:10px; border-radius:50%; background:var(--workshop-red) }
+.dot[data-live=true] { animation:take 1.2s ease-in-out infinite }
+@keyframes take { 50% { opacity:.25 } }
+@media (prefers-reduced-motion:reduce) { .dot[data-live=true] { animation:none } }
+/* A take from the microphone in progress, where the file was. */
+.recorder { min-height:216px; padding:18px 18px 20px; border:1px solid var(--border-2); border-radius:9px; background:var(--surface) }
+.recorder h2 { display:flex; align-items:center; gap:9px }
+.meter { height:10px; border-radius:5px; background:var(--surface-2); overflow:hidden }
+.meter i { display:block; height:100%; border-radius:5px; background:var(--accent); transition:width .08s linear }
+.page .keep { background:var(--text); color:var(--surface); border-color:transparent; font-weight:650 }
+.advice { margin:12px 0 0; color:var(--workshop-red); font-size:.86rem }
+.drop small,.hint { color:var(--muted); font-size:.84rem }
+.hint { margin:14px 0; line-height:1.7 }
+.wave { display:block; width:100%; height:72px; border-radius:9px; background:var(--surface-2) }
+.peak { fill:var(--muted) }
+.window { fill:var(--accent); opacity:.22 }
+.windowPick { display:block; margin-top:12px; color:var(--muted); font-size:.84rem }
+.windowPick input { display:block; width:100%; margin-top:6px; accent-color:var(--accent) }
+.tools { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px }
+.tools button { font-size:.84rem }
+.modes { display:flex; gap:4px; background:var(--surface-2); border-radius:12px; padding:4px }
+.page .modes button { flex:1; border:0; color:var(--muted); background:transparent; white-space:nowrap }
+.page .modes button[aria-pressed=true] { background:var(--text); color:var(--surface) }
+.page .action { background:var(--accent); color:var(--on-accent); border-color:transparent; font-weight:650; width:100%; min-height:48px; padding:10px 15px; font-variant-numeric:tabular-nums }
+.page .action:not(:disabled):hover { background:var(--accent-hover); border-color:transparent }
+.page .cancel { display:block; margin:10px auto 0; border:0; background:transparent; color:var(--muted); font-size:.84rem; text-decoration:underline; text-underline-offset:3px }
+.error { margin:0 0 10px; color:var(--workshop-red); font-size:.86rem }
+
+/* What came out. */
+.result { margin-top:clamp(32px,5vw,56px); background:var(--surface); border:1px solid var(--border); border-radius:22px; padding:clamp(18px,2.8vw,32px); box-shadow:0 8px 30px rgb(0 0 0 / 4%); min-width:0 }
+.empty { color:var(--muted); padding:40px 0; text-align:center }
+.resultHead { display:flex; align-items:baseline; gap:10px 12px; flex-wrap:wrap }
+.resultHead h2 { font-size:1rem; overflow-wrap:anywhere }
+.badge { align-self:center; padding:3px 9px; border-radius:7px; background:var(--accent); color:var(--on-accent); font-size:.8rem; font-weight:600; white-space:nowrap }
+.badge[data-stage=draft] { background:var(--surface-2); color:var(--muted) }
+.tally { margin-left:auto; color:var(--muted); font-size:.86rem; font-variant-numeric:tabular-nums }
+.summary { margin-top:12px; font:400 clamp(21px,2.3vw,30px)/1.35 var(--sans); letter-spacing:-.02em; text-wrap:balance }
+.bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px 24px; margin-top:22px }
+.transport { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+.page .playButton { min-width:6.2em; background:var(--text); color:var(--surface); border-color:transparent; font-weight:650 }
+.voice { display:flex; align-items:center; gap:6px; flex-wrap:wrap; color:var(--muted); font-size:.86rem; font-variant-numeric:tabular-nums }
+.voiceError { color:var(--workshop-red) }
+.voice select { font:inherit; color:var(--text); background:var(--surface-2); border:1px solid var(--border-2); border-radius:8px; padding:6px 8px }
+.sheet { display:flex; align-items:center; gap:8px; flex-wrap:wrap; color:var(--muted); font-size:.86rem }
+.sheet label { display:flex; align-items:center; gap:6px }
+.sheet input,.sheet select { font:inherit; color:var(--text); background:var(--surface-2); border:1px solid var(--border-2); border-radius:8px; padding:6px 8px }
+.sheet input { width:4.6em; font-variant-numeric:tabular-nums }
+.page .sheet button { padding:6px 9px; font-size:.84rem }
+.views { display:flex; gap:8px; margin:22px 0 12px }
+.views button { font-size:.84rem }
+.views button[aria-pressed=true] { border-color:var(--accent); color:var(--accent) }
+
+.roll { overflow-x:auto; border-radius:12px; background:var(--bg); border:1px solid var(--border) }
+/* Wider than its box, it scrolls: the site's rule that keeps images inside their column would cut it off instead. */
+.roll svg { display:block; max-width:none; cursor:pointer }
+.blackRow { fill:var(--surface-2); opacity:.55 }
+.octave { stroke:var(--border-2); stroke-width:1 }
+.second { stroke:var(--border); stroke-width:1; opacity:.5 }
+.fifth { stroke:var(--border-2); stroke-width:1 }
+.rollLabel { fill:var(--muted); font:11px var(--sans); font-variant-numeric:tabular-nums }
+.playhead { stroke:var(--workshop-red); stroke-width:2; pointer-events:none }
+/* The same four marks in the roll and in its legend. */
+rect.kept { fill:var(--accent) }
+rect.repitched { fill:var(--workshop-red) }
+rect.added { fill:var(--surface); stroke:var(--workshop-red); stroke-width:1.5 }
+rect.ghost { fill:none; stroke:var(--faint); stroke-width:1; stroke-dasharray:2.5 2 }
+/* What the pedal adds to a note, and the pedal itself under the notes. */
+rect.rung { fill:var(--accent); opacity:.3; pointer-events:none }
+rect.pedal { fill:var(--muted); opacity:.55 }
+.legend { display:flex; flex-wrap:wrap; gap:6px 18px; margin-top:12px; list-style:none; color:var(--muted); font-size:.84rem }
+.legend li { display:flex; align-items:center; gap:7px }
+.legend i { display:block; width:22px; height:9px; border-radius:2px; box-sizing:border-box }
+i.kept { background:var(--accent) }
+i.repitched { background:var(--workshop-red) }
+i.added { border:1.5px solid var(--workshop-red) }
+i.ghost { border:1px dashed var(--faint) }
+i.pedalKey { background:var(--muted); opacity:.55 }
+.legend .tip { margin-left:auto }
+
+.score { overflow-x:auto; color:var(--text) }
+.paper { min-width:680px }
+
+/* The fingered tab of a deep run: fret numbers sit on the string lines, so each needs a gap in its line. */
+.tab { color:var(--text) }
+.tabHead { margin-bottom:10px; color:var(--muted); font-size:.86rem; line-height:1.6 }
+.tabLines { overflow-x:auto }
+.tabLines svg { display:block; max-width:none; margin-bottom:10px }
+.tabSeek svg { cursor:pointer }
+.tabTip { color:var(--muted); font-size:.84rem; text-align:right }
+.tabString { stroke:var(--faint); stroke-width:1 }
+.tabBar,.tabStem { stroke:currentColor; stroke-width:1.2 }
+.tabGap { fill:var(--surface) }
+.tabFret { fill:currentColor; font:600 13.5px var(--sans); font-variant-numeric:tabular-nums }
+.tabAngle { font-weight:400 }
+.tabLetters { fill:var(--muted); font:700 12px var(--sans) }
+.tabNumber { fill:var(--muted); font:10px var(--sans); font-variant-numeric:tabular-nums }
+.tabBeam { stroke:currentColor; stroke-width:3.5 }
+.tabDot { fill:currentColor }
+.tabArc { fill:none; stroke:currentColor; stroke-width:1.1 }
+.tabMark { fill:currentColor; font:italic 600 11px var(--sans) }
+.footer { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:20px }
+.footer button { font-size:.84rem }
+.credit { margin-left:auto; color:var(--muted); font-size:.8rem }
+.credit a { text-decoration:underline; text-underline-offset:3px }
+.deep { display:flex; align-items:center; justify-content:space-between; gap:14px 28px; flex-wrap:wrap; margin-top:24px; padding-top:20px; border-top:1px solid var(--border) }
+.deep > div { flex:1 1 20em }
+.deep p { margin-top:4px; color:var(--muted); font-size:.88rem; line-height:1.65 }
+.page .deep button { border-color:var(--accent); color:var(--accent); background:transparent; font-weight:650; font-variant-numeric:tabular-nums }
+
+/* How it works. */
+.about { max-width:46em; color:var(--text) }
+.about h3 { margin-top:26px; font-size:1rem }
+.about p,.about li { color:var(--body-text); margin-top:8px; line-height:1.7 }
+.about ol,.about ul { padding-left:1.3em }
+.about a { text-decoration:underline; text-underline-offset:3px }
+.about table { margin-top:14px; width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums }
+.about th,.about td { padding:9px 12px 9px 0; text-align:left; border-bottom:1px solid var(--border); font-size:.92rem; vertical-align:top }
+.about th { color:var(--muted); font-weight:600; font-size:.84rem }
+.about td:last-child,.about th:last-child { text-align:right; padding-right:0; white-space:nowrap }
+.about small { display:block; margin-top:10px; color:var(--muted); font-size:.84rem; line-height:1.65 }
+
+/* The library: its list, and the page of one piece. */
+.libraryLink { padding:8px 2px; color:var(--muted); font-size:.92rem; white-space:nowrap }
+.libraryLink:hover { color:var(--accent) }
+.crumbs { margin-bottom:14px; color:var(--muted); font-size:.9rem }
+.crumbs a,.intro a,.pieceFacts a,.pieceNext a { text-decoration:underline; text-underline-offset:3px }
+.page h1.pieceTitle { font:650 clamp(30px,4.4vw,52px)/1.15 var(--sans); letter-spacing:-.03em; text-wrap:balance }
+.shelf { margin:34px 0 4px; color:var(--muted); font-size:.86rem; font-weight:600; letter-spacing:.04em }
+.pieces { list-style:none; padding:0; margin:0 }
+.pieces li { border-bottom:1px solid var(--border) }
+.pieces a { display:flex; align-items:baseline; justify-content:space-between; gap:6px 24px; flex-wrap:wrap; padding:16px 0 }
+.pieces a:hover strong { color:var(--accent) }
+.pieceName { display:flex; flex-direction:column; gap:3px; min-width:0 }
+.pieceName strong { font-size:1.08rem; font-weight:650; overflow-wrap:anywhere }
+.pieceName small,.pieceSize { color:var(--muted); font-size:.86rem }
+.pieceSize { font-variant-numeric:tabular-nums; white-space:nowrap }
+.pieceFacts { max-width:46em; margin-top:26px; padding-left:1.2em; color:var(--body-text); font-size:.92rem; line-height:1.75 }
+.pieceFacts li + li { margin-top:6px }
+.pieceNext { margin-top:26px }
+
+@media(max-width:700px) {
+  .page { padding-top:42px }
+  .intro { margin:14px 0 26px }
+  .source { grid-template-columns:1fr; gap:26px }
+  .tally,.credit,.legend .tip { margin-left:0 }
+  .legend .tip { flex-basis:100% }
+}

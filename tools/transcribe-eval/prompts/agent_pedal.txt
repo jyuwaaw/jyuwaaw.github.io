@@ -1,0 +1,19 @@
+The file ./clip.wav in the working directory is a recording of a solo {instrument}, at most 30 seconds long. Transcribe it into notes as accurately as you can.
+
+You may combine any of these
+- Listen to it with your native audio input, as often as you like, whole or in slices.
+- Write and run your own analysis code. A Python with numpy, scipy, librosa and soundfile is at {python} and ffmpeg is installed.
+- Cross-check what your code finds against what you hear, and fix the notes that disagree.
+
+Rules
+- Do not use pretrained transcription or pitch models (Basic Pitch, Onsets and Frames, MT3, CREPE and the like), and no network. This run measures what you can do yourself.
+- Work only with files in the working directory.
+
+Output
+- Write ./notes.json: a JSON array with one object per note,
+  {"onset": <seconds from the start of clip.wav>, "offset": <seconds>, "pitch": <MIDI note number, 60 = middle C>}.
+- A chord is several objects with the same onset. Include every note, also inner voices and bass.
+- Also write ./pedal.json: the sustain pedal (the right pedal), as a JSON array of [down, up] pairs in seconds from the start of clip.wav, one pair for each time the pedal is held: when it goes down and when it comes up. A pedal already down when the clip starts begins at 0, and one still down when it ends stops at the clip's length. Write [] if the pedal is not used. Work it out from the recording, as you do the notes; it does not change how you write the notes.
+- It will be scored note by note: a note counts when its pitch is right and its onset is within 50 ms of the reference.
+- The pedal is scored separately: each time it goes down and each time it comes up counts when it is within 100 ms of the reference.
+- Then reply with a short summary: what you did, and how confident you are.

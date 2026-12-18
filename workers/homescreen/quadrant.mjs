@@ -60,8 +60,10 @@ export function readNames(body) {
 
 // Site-wide daily cap on model calls, so a viral day cannot run up the OpenAI bill.
 // Counts a call before it starts (failed calls still count) and is atomic in D1.
-export async function takeDailySlot(db, limit, now = new Date()) {
-  const day = now.toISOString().slice(0, 10);
+// Another route keeps its own count in the same table by passing a scope, which
+// prefixes the day ("transcribe:2026-12-13").
+export async function takeDailySlot(db, limit, now = new Date(), scope = '') {
+  const day = scope + now.toISOString().slice(0, 10);
   const row = await db.prepare('INSERT INTO quadrant_daily (day, calls) VALUES (?1, 1) ' +
     'ON CONFLICT (day) DO UPDATE SET calls = calls + 1 RETURNING calls').bind(day).first();
   return row.calls <= limit;

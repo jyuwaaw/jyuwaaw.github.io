@@ -1,0 +1,14 @@
+The file ./clip.mp3 in the working directory is a recording of a solo {instrument}, at most 30 seconds long. ./candidates.json holds a machine transcription of it from a small note-detection model: a JSON array of {"onset": seconds, "offset": seconds, "pitch": MIDI note number, "amp": 0-1 strength}. The detector's timing is precise, but it makes the usual mistakes: extra notes at octaves and other harmonics of real notes, repeated triggers of one sustained note, missed quiet or inner notes, and notes cut short.
+
+Your job: listen to the recording and correct the candidate list. This run imitates one API request that carries the audio and the candidates: you hear it once and then answer.
+
+Rules
+- Load ./clip.mp3 into your native audio input exactly ONCE, whole and unmodified (it is about 350 KB, small enough to pass in one piece). Do not slice it, slow it down, resample it or listen a second time.
+- Do NOT run signal-processing, FFT, spectrogram, pitch-detection, onset-detection or machine-learning code on the audio. You may read candidates.json and use code to edit the list and write the output.
+- Keep a candidate's onset time when you keep the note: the detector's timing is better than what you can state by ear. Delete candidates you judge to be false, fix wrong pitches, and add notes you clearly hear that are missing.
+- Work only with files in the working directory. No network.
+
+Output
+- Write ./notes.json: the corrected JSON array of {"onset": seconds, "offset": seconds, "pitch": MIDI note number}.
+- Also write ./meta.json: {"tempo_bpm": <number>, "key": "<tonic and mode, e.g. Eb major>", "time_signature": "<e.g. 4/4>"} with your best estimates.
+- Then reply with a short summary: how many candidates you removed, changed and added, and why.
