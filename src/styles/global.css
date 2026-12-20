@@ -80,12 +80,20 @@ ul[role="list"],ol[role="list"]{ list-style:none; }
 }
 .nav-links a:hover,.nav-links a[aria-current="page"]{ color:var(--text); text-decoration-line:underline; }
 @media (max-width:740px){
-  .site-nav{ display:grid; grid-template-columns:1fr auto; gap:0; padding-top:8px; }
+  .site-nav{ display:grid; grid-template-columns:1fr auto auto; gap:0; padding-top:8px; }
   .brand{ justify-self:start; display:flex; align-items:center; min-height:40px; font-size:21px; }
-  .site-nav .theme-menu{ grid-column:2; grid-row:1; }
+  .site-nav .lang-switch{ grid-column:2; grid-row:1; align-self:center; margin-right:8px; }
+  .site-nav .theme-menu{ grid-column:3; grid-row:1; }
   .nav-links{ grid-column:1/-1; margin:0; width:100%; justify-content:space-between; gap:4px; }
   .nav-links a{ min-height:40px; font-size:14px; }
 }
+
+/* The page's other edition. Only pages that have one show it, always here. */
+.lang-switch{ flex:none; display:inline-flex; border:1px solid var(--border-2); border-radius:999px; overflow:hidden; font-size:13px; line-height:1.6; }
+.lang-switch a{ padding:4px 13px; color:var(--muted); }
+.lang-switch a[aria-current="true"]{ background:var(--text); color:var(--bg); font-weight:500; }
+.lang-switch a:not([aria-current]):hover{ color:var(--text); }
+@media (min-width:741px){ .site-nav .lang-switch{ margin-right:-14px; } }
 
 /* Theme menu: a native disclosure keeps it keyboard-accessible without JS. */
 .theme-menu{ position:relative; flex:none; }
@@ -315,10 +323,6 @@ ul[role="list"],ol[role="list"]{ list-style:none; }
 .post-aside dt{ color:var(--faint); }
 .post-aside dd{ color:var(--text); }
 .post-aside time{ font-family:var(--data); font-size:13.5px; }
-.lang-switch{ display:inline-flex; border:1px solid var(--border-2); border-radius:999px; overflow:hidden; margin-top:4px; }
-.lang-switch a{ padding:4px 13px; color:var(--muted); }
-.lang-switch a[aria-current="true"]{ background:var(--text); color:var(--bg); font-weight:500; }
-.lang-switch a:not([aria-current]):hover{ color:var(--text); }
 .toc{ margin-top:30px; padding-top:22px; border-top:1px solid var(--border); }
 .toc ol{ list-style:none; display:grid; gap:10px; margin-top:10px; }
 .toc a{ display:block; color:var(--muted); line-height:1.4; }

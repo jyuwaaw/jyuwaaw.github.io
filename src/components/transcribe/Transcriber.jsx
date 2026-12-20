@@ -372,7 +372,7 @@ export default function Transcriber({ statsId }) {
   const deepTakes = (sent.current?.instrument || result?.instrument) === 'piano' ? '5–10 分钟' : '1–6 分钟';
   if (busy === 'deep') status = `精扒中… 已用 ${clock(waited)}（通常 ${deepTakes}）`;
 
-  return <section lang="zh-CN" className={'wrap ' + styles.page}>
+  return <section lang="zh-Hans" className={'wrap ' + styles.page}>
     {dragging && <div className={styles.dropOverlay} aria-hidden="true"><strong>松开即可放入</strong></div>}
     <h1>听音扒谱<span>.</span><small lang="en">Note for Note</small></h1>
     <p className={styles.intro}>放一段吉他或钢琴独奏：录音、视频、录屏都行，也可以现场录。每次扒其中 {MAX_SECONDS} 秒，扒出每个音：卷帘、五线谱、六线谱和 MIDI。</p>

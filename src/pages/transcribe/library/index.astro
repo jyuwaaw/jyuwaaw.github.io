@@ -7,8 +7,8 @@ const groups = Object.entries(INSTRUMENT_NAMES)
   .map(([key, label]) => ({ label, pieces: pieces.filter(piece => piece.instrument === key) }))
   .filter(group => group.pieces.length);
 ---
-<Base title="谱子库 · 听音扒谱" description="用听音扒谱从录音里扒出来的谱子：钢琴整首，吉他指弹片段。可以看卷帘、五线谱、六线谱，也可以试听。">
-  <section lang="zh-CN" class={'wrap ' + styles.page}>
+<Base title="谱子库 · 听音扒谱" lang="zh-Hans" description="用听音扒谱从录音里扒出来的谱子：钢琴整首，吉他指弹片段。可以看卷帘、五线谱、六线谱，也可以试听。">
+  <section lang="zh-Hans" class={'wrap ' + styles.page}>
     <p class={styles.crumbs}><a href="/transcribe/">听音扒谱</a> / 谱子库</p>
     <h1 class={styles.pieceTitle}>谱子库</h1>
     <p class={styles.intro}>这些谱子都是用听音扒谱从录音里扒出来的，只听录音，没有人校对过，会有错。曲子和编配属于原作者，这里只留音符，不放原录音；编配者自己有谱的，只放一段。</p>

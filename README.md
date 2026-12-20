@@ -50,6 +50,17 @@ declare each other as `hreflang` alternates. The marker has to be on its own
 line, outside a code fence. `/writing/` redirects to `/blog/`. `/rss.xml` lists
 the English posts.
 
+### Languages
+
+Most pages are in English. A page that also has a Chinese edition (a post with
+a variant, Playlists) hands both addresses to `Base` as `alternates`, and the
+header then shows an EN / 中文 switch: the one place a visitor changes language,
+shown only where there is another edition to go to. A page that exists in
+Chinese only (the two toys and the score library) has no switch and passes
+`lang="zh-Hans"` to `Base`, so the browser is told what it is reading; the
+header and footer, which are always in English, say so themselves. A toy's
+page is titled in Chinese with its English name small beside it.
+
 Inline SVG diagrams in posts are styled with the site's CSS variables
 (`--accent`, `--surface`, `--text`, `--muted`, `--faint`, `--border-2`,
 `--accent-dim`, `--sans`, `--mono`). Those names are part of the content

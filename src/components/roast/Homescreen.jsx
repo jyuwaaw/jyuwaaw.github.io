@@ -149,11 +149,11 @@ export default function Homescreen({ statsId }) {
     if (next) revealOnPhone(upload);
   }
 
-  return <section lang="zh-CN" className={'wrap ' + styles.page} data-has-shots={panel === 'review' && Boolean(shot)}>
+  return <section lang="zh-Hans" className={'wrap ' + styles.page} data-has-shots={panel === 'review' && Boolean(shot)}>
     {draggingFiles && <div className={styles.dropOverlay} aria-hidden="true"><strong>松开即可添加截图</strong></div>}
-    <h1 lang="en">Roast My Homescreen<span>.</span></h1>
+    <h1>桌面锐评<span>.</span><small lang="en">Roast My Homescreen</small></h1>
     <p className={styles.intro}>放上你的手机主屏，猜猜桌面的 MBTI，看看哪个细节最抢戏。</p>
-    {statsId && <ToyStats statsId={statsId} title="Roast My Homescreen" countVisit viewsLabel="{n} 次访问" className={styles.stats} />}
+    {statsId && <ToyStats statsId={statsId} title="桌面锐评" countVisit viewsLabel="{n} 次访问" className={styles.stats} />}
     <div className={styles.panelTabs} role="tablist" aria-label="桌面锐评">
       {['review', 'privacy'].map(id => <button key={id} type="button" role="tab" id={id + '-tab'}
         aria-selected={panel === id} aria-controls={id + '-panel'} tabIndex={panel === id ? 0 : -1}

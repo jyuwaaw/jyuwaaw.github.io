@@ -5,6 +5,6 @@ import RecordShelf from '../../components/music-prototype/RecordShelf.jsx';
 import catalogue from '../../data/prototypes/records.json';
 import { withMusicLikeIds } from '../../../lib/music-like-id.mjs';
 ---
-<Base title="Music" description="A few songs from every corner of my record shelf." lang="zh-CN" noindex>
+<Base title="Music" description="A few songs from every corner of my record shelf." lang="zh-Hans" noindex>
   <RecordShelf client:load catalogue={withMusicLikeIds(catalogue)} showSwitcher={import.meta.env.DEV} />
 </Base>
