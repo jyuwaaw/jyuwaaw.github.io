@@ -84,7 +84,7 @@ export default {
     if (request.method !== 'POST') return reply(405, { error: '请使用 POST。' });
     if (!env.OPENAI_API_KEY) return reply(503, { error: '点评服务还没有配置好。' });
     if (!request.headers.get('content-type')?.startsWith('application/json')) return reply(415, { error: '需要 JSON。' });
-    const visitor = request.headers.get('CF-Connecting-IP') || 'local';
+    const visitor = transcribe.visitorNetwork(request.headers.get('CF-Connecting-IP') || 'local');
     if (path === '/transcribe/result') {
       try {
         // Polled every few seconds while a transcription runs, so it has its own, looser limit.
@@ -125,6 +125,15 @@ export default {
         const limits = transcribe.dailyLimits(env);
         const limit = deep ? limits.deep : limits.quick;
         if (!env.QUADRANT_DB || !(limit > 0)) return reply(503, { error: deep ? '精扒还没有开放。' : '扒谱还没有配置好。' });
+        // The visitor's own share comes first: a refused request then takes nothing from everybody's day.
+        const share = transcribe.visitorLimits(env)[deep ? 'deep' : 'quick'];
+        if (share > 0) {
+          const scope = transcribe.visitorScope(await transcribe.visitorName(visitor, env.OPENAI_API_KEY), deep);
+          if (!await takeDailySlot(env.QUADRANT_DB, share, new Date(), scope)) {
+            return reply(429, { error: deep ? '你今天的精扒次数用完了，明天再来。' : '你今天的扒谱次数用完了，明天再来。' });
+          }
+          await transcribe.forgetVisitors(env.QUADRANT_DB).catch(() => {});
+        }
         if (!await takeDailySlot(env.QUADRANT_DB, limit, new Date(), deep ? 'transcribe-deep:' : 'transcribe:')) {
           return reply(429, { error: deep ? '今天的精扒额度用完了，明天再来。' : '今天的额度用完了，明天再来。' });
         }

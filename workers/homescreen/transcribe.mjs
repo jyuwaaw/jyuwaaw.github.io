@@ -41,6 +41,38 @@ export function dailyLimits(env, now = new Date()) {
   if (!step) return usual;
   return { quick: usual.quick > 0 ? step.quick : usual.quick, deep: usual.deep > 0 ? step.deep : usual.deep };
 }
+
+// One visitor's share of those runs. The minute limit lets one address start five runs a minute,
+// which is everybody's day in a quarter of an hour; with a share, using up the day takes many
+// addresses. Zero or unset means no share is kept.
+export function visitorLimits(env) {
+  return { quick: Number(env.TRANSCRIBE_VISITOR_DAILY_LIMIT) || 0, deep: Number(env.TRANSCRIBE_VISITOR_DEEP_DAILY_LIMIT) || 0 };
+}
+
+// Whom the limits count as one visitor. A home or a phone is handed a whole IPv6 /64 and can pick
+// any address in it, so the /64 is the visitor; an IPv4 address is one as it stands.
+export function visitorNetwork(address) {
+  if (!address.includes(':') || address.includes('.')) return address;
+  const [left, right] = address.toLowerCase().split('::').map(part => part ? part.split(':') : []);
+  const groups = right ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right] : left;
+  return groups.slice(0, 4).map(group => parseInt(group, 16).toString(16)).join(':') + '::/64';
+}
+
+// The name a visitor's counters are kept under for one UTC day: a keyed digest of the day and the
+// network, so a stored row cannot be turned back into an address, and the same visitor has another
+// name the next day.
+export async function visitorName(address, secret, now = new Date()) {
+  const text = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', text.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const digest = await crypto.subtle.sign('HMAC', key, text.encode(now.toISOString().slice(0, 10) + ' ' + visitorNetwork(address)));
+  return Array.from(new Uint8Array(digest, 0, 8), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+export const visitorScope = (name, deep) => `visitor-${deep ? 'deep' : 'quick'}:${name}:`;
+
+// A visitor's counters are of no use after their day, so the table holds one day of them.
+export async function forgetVisitors(db, now = new Date()) {
+  await db.prepare("DELETE FROM quadrant_daily WHERE day LIKE 'visitor-%' AND substr(day, -10) < ?1").bind(now.toISOString().slice(0, 10)).run();
+}
 const FILE_NAME = 'recording.wav';
 
 const describe = (anchor, about) => `Then describe the music so the notes can be written as a score:

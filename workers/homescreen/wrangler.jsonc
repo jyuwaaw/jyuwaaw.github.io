@@ -20,6 +20,10 @@
     // longer a clip; "off" leaves the pedal out.
     "TRANSCRIBE_PEDAL": "on",
     "TRANSCRIBE_DEEP_DAILY_LIMIT": "3",
+    // One visitor's share of a day's runs (an IPv4 address or an IPv6 /64), so that using up the day
+    // takes many addresses. A launch does not raise these. "0" keeps no share.
+    "TRANSCRIBE_VISITOR_DAILY_LIMIT": "10",
+    "TRANSCRIBE_VISITOR_DEEP_DAILY_LIMIT": "1",
     // A launch: more runs a day at first, back to the two counts above by itself.
     // TRANSCRIBE_LAUNCH is the first day (YYYY-MM-DD, a UTC day, which starts at 08:00 in Beijing);
     // empty means no launch. Each step is "<days from the launch>:<quick>/<deep>".
