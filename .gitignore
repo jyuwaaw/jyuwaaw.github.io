@@ -23,3 +23,6 @@ out/
 # Local photo-likes database and secrets
 .wrangler/
 .dev.vars*
+
+# ONNX Runtime Web's files for the piano model, copied from node_modules by scripts/prepare-piano.mjs.
+/public/vendor/ort/

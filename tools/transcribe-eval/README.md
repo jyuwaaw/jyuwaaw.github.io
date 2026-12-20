@@ -1,6 +1,6 @@
 # Transcription evaluation
 
-How well GPT-6.3 Astra turns a recording into notes, measured before `/transcribe/` was built. The page's design, the Worker's two modes and the numbers on the page's "怎么做到的" tab all come from here. Run in December 2026.
+How well GPT-6.3 Astra turns a recording into notes, measured before `/transcribe/` was built. The page's design, the Worker's two modes and the numbers on the page's "说明" tab all come from here. Run in December 2026.
 
 ## What was measured
 
@@ -116,6 +116,41 @@ In the fourth clip the video shows a capo on the second fret. The model gave the
 
 What this does not show: there is no reference for any harmonic here, only a picture that agrees in the places looked at. Nearly all of the marked ones are natural harmonics at the twelfth fret. `<7>`, `<5>` and `<4>` are covered by unit tests of the arithmetic and by nothing else, and the three artificial ones are one run's word. Three clips are a small check that harmonics are not marked where there are none. The Worker's deep mode has the same sentences but has not been run with them through the API.
 
+## A piano model in the browser
+
+On a piano the page's detector misses half the notes and the model that corrects it cannot add them back; the deep route can, at a dollar and several minutes a clip. A model trained for piano does better than either in seconds. Of four pretrained piano models tried on real pieces, [Transkun](https://github.com/Yujia-Yan/Transkun) 2.0.1 (Yan, Cwitkowitz and Duan, MIT) invented the fewest notes, and it finds the pedal as well. A Cloudflare Worker cannot run it (128 MB of memory, JavaScript only), so it runs in the visitor's browser, on the graphics card through WebGPU.
+
+Note F1 on the five MAESTRO clips, same scoring as above:
+
+| System | p1 | p2 | p3 | p4 | p5 | Mean | Time per clip |
+|---|---|---|---|---|---|---|---|
+| Basic Pitch alone | .589 | .563 | .539 | .565 | .746 | .600 | seconds |
+| Model corrects Basic Pitch (`refine`) | .644 | .580 | .610 | .788 | .943 | .713 | 1.5–6 min |
+| Model writes its own analysis code, medium (`agent`) | .930 | .889 | .930 | .979 | .969 | .939 | 1.2–5.8 min |
+| Transkun, its Python package | .979 | .964 | .976 | .939 | .988 | **.969** | 4–7 s |
+| The page's code, network on the processor (`?piano=wasm`) | .979 | .964 | .976 | .939 | .988 | **.969** | 45 s |
+| The page's code, network on the graphics card, Chrome (what visitors get) | .979 | .958 | .978 | .928 | .988 | **.966** | 3–4 s |
+| The same in Safari | .979 | .958 | .978 | .928 | .988 | **.966** | 4–7 s |
+
+And the pedal, scored as in the section above:
+
+| System | Press F1 | Release F1 | Note endings within 100 ms, with its pedal |
+|---|---|---|---|
+| Deep route (`agent_pedal`) | .545 | .754 | 64% |
+| The page's code, graphics card | .928 | .915 | 94% |
+| The page's code, processor | .920 | .906 | 91% |
+
+- **These numbers flatter it.** Transkun was trained on MAESTRO's training split: other recordings of the same pianos in the same hall through the same microphones. A phone recording or the sound of a video is further from what it learned, and there is no ground truth here to say by how much. On real pieces it was compared with three other models by ear and by how many notes only it had, and that is the reason it was chosen.
+- **The page's code is the package, note for note.** The network was exported to two ONNX graphs; the features, the choice of notes (a semi-CRF decode) and the joining of segments were ported to JavaScript (`lib/transcribe-piano.mjs`, `lib/transcribe-piano-front.mjs`). Run on the processor, the page finds the same number of notes as the same graphs do in Python on every clip, and 1522 of 1524 are the same key with onsets within 2 ms. The difference is the browser's resampling: it decodes at 48 kHz and the model wants 44.1.
+- **The graphics card changes a few notes.** 351, 490, 466, 48 and 164 notes against 349, 496, 466, 49 and 164: its arithmetic rounds differently, and a note near the threshold tips. p2 and p4 score a point lower, p3 a fraction higher. Why exactly was not found.
+- **Half-size weights cost nothing, quarter-size ones everything.** Stored as 16-bit floats and widened when the graph loads, the files are 30 MB instead of 59 and every clip scores the same. Quantised to 8-bit integers the scores were .801, .865, .854, .244 and .636.
+- **What it takes.** 30 MB of model, plus ONNX Runtime Web (a 29 MB WebAssembly file, 7 MB if the host compresses it), cached by the browser after the first time; then 3–4 seconds for 30 seconds of music on an M5 Pro, a second of that starting up, and a whole 4-minute piece took 14 seconds in a test outside the page. Memory peaked between 1.8 and 2.9 GB in that test, most of it the 172 MB of scores each 16-second segment produces and the runtime's copies of them. That is why phones and tablets are left out.
+- **Without a graphics card it is too slow to offer.** One thread of WebAssembly takes 45 seconds a clip. Eight threads took 9, but threads need the page to be cross-origin isolated, which GitHub Pages can only be given through a service worker, and that was not built.
+- **Chrome and Safari agree.** Safari 27.2 on the same Mac found 1518 of Chrome's 1519 notes with the same onsets, and scores the same on every clip.
+- **The model that listens is an option after it.** The piano model's result stands on its own, with nothing uploaded and none of the day's runs used; the score is then drawn at a default tempo, meter and key until the visitor sets them or presses the button that makes the quick call. That call carries Transkun's notes as its candidates, and only the tempo, the meter and the key are taken from its answer. What such a call costs has not been measured; asking it for less, or working the three out from the notes, has not been tried.
+
+Not tested: Firefox (the page leaves it on the old path; `?piano=on` forces the model there), Windows, a computer with integrated graphics, the page itself in Safari beyond its piano module, and anything but one run a clip. The checks were made in Chrome 159 on macOS, headless, against `astro dev` for the scores and against the built site for the page's behaviour: with the model, then the button for the model that listens, then a deep run, each against a stand-in for the Worker answering, refusing and unreachable; with `?piano=off`; with the model's file blocked (the page says so, uploads nothing, and uses Basic Pitch and the quick call on the next click); and with a guitar (which fetches none of it). Safari was checked by opening a page that runs the built piano module on the five clips and leaves its notes with a local server.
+
 ## Writing the notes on a grid
 
 The score and the tab put every note on a sixteenth. With the grid fixed at the model's tempo, the capo clip went wrong half way through: the model said 127, the player averages about 126.5 and slows in the last bar, and 72 of 112 notes landed on the sixteenth the player's tab has them on. `barGrid` in `lib/transcribe-score.mjs` now looks within one percent of the stated tempo for the one the notes fit best, then lets each chord pull the grid 30% of the way toward itself. That gives 112 of 112, and still 112 with the stated tempo anywhere from 0.8% slow to 0.8% fast, on both 30-second windows of that recording, at the tab's own tempo and at twice it.
@@ -151,5 +186,31 @@ node --env-file=.env.local tools/transcribe-eval/run-worker.mjs $ROOT/clips/g2.w
 .venv/bin/python tools/transcribe-eval/score-tab.py $ROOT worker_deep agent_tab   # strings and the count of harmonics, for GuitarSet clips
 .venv/bin/python tools/transcribe-eval/score-pedal.py $ROOT agent_med agent_pedal   # the pedal and the note endings, for MAESTRO clips
 ```
+
+The piano model, in a Python of its own (PyTorch and the package are large):
+
+```sh
+python3.11 -m venv .tk && .tk/bin/pip install -r tools/transcribe-eval/piano-model/requirements.txt
+T=tools/transcribe-eval/piano-model
+
+.tk/bin/python $T/export.py $ROOT/onnx $ROOT/clips/p1.wav            # front.onnx, net.onnx, head.onnx, each checked against PyTorch
+.tk/bin/python $T/half.py $ROOT/onnx/net.onnx public/models/transkun/net.onnx
+.tk/bin/python $T/half.py $ROOT/onnx/head.onnx public/models/transkun/head.onnx
+.tk/bin/python $T/export_front_tables.py public/models/transkun/front.bin
+
+# The graphs in Python against the package itself, then scored
+mkdir $ROOT/half && cp $ROOT/onnx/front.onnx public/models/transkun/*.onnx $ROOT/half/
+.tk/bin/python $T/run_ort.py $ROOT/half $ROOT/out/transkun_onnx $ROOT/clips/p*.wav
+.venv/bin/python tools/transcribe-eval/score.py $ROOT transkun_onnx
+
+# The page's own code in Chrome, with `astro dev` running. The driver is not one of the site's dependencies.
+mkdir $ROOT/pw && cp $T/browser.mjs $ROOT/pw/ && npm install --prefix $ROOT/pw playwright-core
+node $ROOT/pw/browser.mjs http://127.0.0.1:4321 $ROOT/clips $ROOT/out page_gpu webgpu p1 p2 p3 p4 p5
+node $ROOT/pw/browser.mjs http://127.0.0.1:4321 $ROOT/clips $ROOT/out page_cpu wasm p1 p2 p3 p4 p5
+.venv/bin/python tools/transcribe-eval/score.py $ROOT page_gpu page_cpu
+.venv/bin/python tools/transcribe-eval/score-pedal.py $ROOT page_gpu page_cpu
+```
+
+`tk.py` is the model taken apart, with the same decode and joining in numpy that the page has in JavaScript. `lib/transcribe-piano.test.mjs` checks the JavaScript on its own: the decode against a brute-force search, the joining, and the features on a tone.
 
 Keep `$ROOT` outside the repository: the clips and the ground truth sit next to each other there, and a model run must only ever see its own `runs/<system>/<clip>/` directory. `prompts/` holds the seven instructions the Codex rows used. The page's example (`src/components/transcribe/example.js`) is the `worker_quick` run of g1.

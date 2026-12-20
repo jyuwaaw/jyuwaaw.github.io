@@ -16,7 +16,7 @@ import styles from './transcribe.module.css';
 const reviewUrl = import.meta.env.PUBLIC_HOMESCREEN_API_URL;
 const api = reviewUrl ? reviewUrl.replace(/\/review\/?$/, '') + '/transcribe' : '';
 
-const STAGES = { draft: '本机草稿', quick: '模型校对过', deep: '精扒' };
+const STAGES = { draft: '本机草稿', quick: '模型校对过', deep: '精扒', piano: '钢琴模型' };
 const WAVE_BARS = 160;
 
 const clock = seconds => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
@@ -39,6 +39,17 @@ function deepResult(base, rows, answer) {
   return { ...base, stage: 'deep', rows, notes: answer.notes, ghosts: [], summary: answer.summary, deep: false, sheet: sheetOf(answer),
     tab: answer.tab || null, pedal: answer.pedal || null };
 }
+// What the piano model found, where the browser can run it: the notes and the
+// pedal, with nothing uploaded. A score also needs the tempo, the meter and
+// the key, and those are a guess until the visitor sets them or asks the
+// model that listens (`answer`). `deep` is whether a deep run is on offer after that.
+function pianoResult(base, { rows, pedal }, answer, deep = false) {
+  return { ...base, stage: 'piano', rows, notes: candidateNotes(rows), ghosts: [], summary: '', deep, named: Boolean(answer), pedal: pedal.length ? pedal : null,
+    sheet: answer ? sheetOf(answer) : { tempo: 100, meter: [4, 4], key: { tonic: 'C', minor: false }, downbeat: rows[0][0] } };
+}
+// The rows a request may carry: when there are too many, the ones the detector is surest of, back in time order.
+const strongest = rows => rows.length <= MAX_CANDIDATES ? rows
+  : rows.slice().sort((a, b) => b[3] - a[3]).slice(0, MAX_CANDIDATES).sort((a, b) => a[0] - b[0] || a[2] - b[2]);
 const exampleResult = quickResult(
   { source: 'example', name: example.name, instrument: example.instrument, seconds: example.seconds, start: 0 },
   example.rows, example.answer, false);
@@ -80,6 +91,8 @@ export default function Transcriber({ statsId }) {
   const [instrument, setInstrument] = useState('guitar');
   const [busy, setBusy] = useState('');           // '', reading, recording, detecting, correcting, deep
   const [progress, setProgress] = useState(0);
+  const [step, setStep] = useState('');           // what the piano model is doing: look (whether it can run here), download, start, notes
+  const [local, setLocal] = useState(false);      // a piano is transcribed by the piano model here, with nothing uploaded
   const [waited, setWaited] = useState(0);
   const [error, setError] = useState('');
   const [advice, setAdvice] = useState('');       // what to do better next time, about a take just recorded
@@ -89,6 +102,8 @@ export default function Transcriber({ statsId }) {
   const input = useRef(null);
   const run = useRef(0);                          // bumps to abandon whatever is in flight
   const sent = useRef(null);                      // the last upload, kept for a deep run
+  const heard = useRef(null);                     // what the piano model found, kept for the model that names tempo, meter and key
+  const pianoFailed = useRef(false);              // the piano model did not run here, so it is not tried again
   const job = useRef('');                         // the model run being waited for
   const exampleAudio = useRef(null);
   const playing = useRef(null);
@@ -124,7 +139,7 @@ export default function Transcriber({ statsId }) {
     try {
       const buffer = await decodeFile(file);
       setTrack({ name: file.name.replace(/\.[^.]+$/, ''), buffer, wave: peaks(buffer, WAVE_BARS) });
-      setStart(0); setResult(null); setAdvice(''); sent.current = null;
+      setStart(0); setResult(null); setAdvice(''); sent.current = null; heard.current = null;
     } catch (err) { setError(err.message); }
     finally { setBusy(''); }
   }, [working, stop]);
@@ -148,7 +163,7 @@ export default function Transcriber({ statsId }) {
     const now = new Date();
     const name = `麦克风录音 ${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
     setTrack({ name, buffer, wave: peaks(buffer, WAVE_BARS), live: true });
-    setStart(0); setResult(null); setAdvice(said); sent.current = null;
+    setStart(0); setResult(null); setAdvice(said); sent.current = null; heard.current = null;
   }
 
   useEffect(() => {
@@ -199,17 +214,55 @@ export default function Transcriber({ statsId }) {
     } finally { if (alive()) setBusy(''); }
   }
 
+  // Whether a piano is transcribed by the piano model in this browser. The
+  // page says what leaves the device before anything is started, so it has to know.
+  useEffect(() => {
+    if (instrument !== 'piano' || pianoFailed.current) { setLocal(false); return; }
+    let current = true;
+    import('./piano.js').then(piano => piano.pianoProvider()).then(provider => { if (current) setLocal(Boolean(provider)); }, () => {});
+    return () => { current = false; };
+  }, [instrument]);
+
+  // A piano's notes and pedal from the piano model, or null where this browser
+  // does not get it. Where it should have run and did not, nothing is sent
+  // anywhere in its place: the page was saying that nothing would be, so it
+  // says what happened and leaves the other way to a second click.
+  async function pianoModel() {
+    if (pianoFailed.current) return null;
+    let found = null;
+    try {
+      setStep('look');
+      const { PIANO_SAMPLE_RATE, pianoNotes, pianoProvider } = await import('./piano.js');
+      const provider = await pianoProvider();
+      if (!provider) return null;
+      setStep('download');
+      found = await pianoNotes(await monoWindow(track.buffer, start, length, PIANO_SAMPLE_RATE), length, provider,
+        (stage, done) => { setStep(stage); setProgress(done); });
+    } catch (error) {
+      console.warn('The piano model did not run.', error);
+    } finally { setStep(''); setProgress(0); }
+    if (found?.rows.length) return found;
+    pianoFailed.current = true;
+    setLocal(false);
+    throw new Error((found ? '钢琴模型没识别到音符。' : '钢琴模型这次没能跑起来。')
+      + '再点一次「开始扒谱」会改用通用的办法：本机先找音，再把这段录音发给 OpenAI 的模型校对。');
+  }
+
   const transcribe = () => work('detecting', async alive => {
     const base = { source: 'upload', name: track.name, instrument, seconds: length, start };
     setProgress(0);
+    const piano = instrument === 'piano' ? await pianoModel() : null;
+    if (!alive()) return;
+    if (piano) {
+      // Nothing more unless it is asked for: the model that listens is the visitor's choice here.
+      heard.current = { base, piano, buffer: track.buffer };
+      show(pianoResult(base, piano));
+      return;
+    }
     const { detect, DETECT_SAMPLE_RATE } = await import('./detect.js');
-    let rows = await detect(await monoWindow(track.buffer, start, length, DETECT_SAMPLE_RATE), setProgress);
+    const rows = strongest(await detect(await monoWindow(track.buffer, start, length, DETECT_SAMPLE_RATE), setProgress));
     if (!alive()) return;
     if (!rows.length) throw new Error('没识别到音符。换一段更清楚的独奏试试。');
-    if (rows.length > MAX_CANDIDATES) {
-      // Keep the notes the detector is surest of, back in time order.
-      rows = rows.slice().sort((a, b) => b[3] - a[3]).slice(0, MAX_CANDIDATES).sort((a, b) => a[0] - b[0] || a[2] - b[2]);
-    }
     show(draftResult(base, rows));
     if (!api) throw new Error('模型校对还没有接通，下面是本机识别的草稿。');
     setBusy('correcting');
@@ -222,6 +275,23 @@ export default function Transcriber({ statsId }) {
     if (!answer) return;
     job.current = '';
     show(quickResult(base, rows, answer, Boolean(started.deep)));
+  });
+
+  // The step a visitor may add to the piano model's result: the model that
+  // listens hears the window and names the tempo, the meter and the key. It is
+  // one quick run of the day's. The notes stay the piano model's, whatever it says about them.
+  const nameSheet = () => work('correcting', async alive => {
+    const { base, piano, buffer } = heard.current;
+    const audio = await wavDataUrl(await monoWindow(buffer, base.start, base.seconds, UPLOAD_SAMPLE_RATE), UPLOAD_SAMPLE_RATE);
+    if (!alive()) return;
+    const rows = strongest(piano.rows);
+    const started = await call('', { audio, instrument: base.instrument, notes: rows, mode: 'quick' });
+    sent.current = { audio, instrument: base.instrument, rows, base };
+    job.current = started.id;
+    const answer = await waitFor(started.id, rows.length, { every: 3000, limit: 5 * 60000, alive });
+    if (!answer) return;
+    job.current = '';
+    show(pianoResult(base, piano, answer, Boolean(started.deep)));
   });
 
   const deepen = () => work('deep', async alive => {
@@ -244,15 +314,22 @@ export default function Transcriber({ statsId }) {
   }
   function reset() {
     cancel();
-    stop(); setTrack(null); setError(''); setAdvice(''); sent.current = null;
+    stop(); setTrack(null); setError(''); setAdvice(''); sent.current = null; heard.current = null;
     setResult(exampleResult); setInstrument('guitar');
   }
 
   let status = '';
   if (busy === 'reading') status = '正在读取录音…';
   if (busy === 'recording') status = '正在录音…';
-  if (busy === 'detecting') status = progress > 0 ? `本机识别音符… ${Math.round(progress * 100)}%` : '正在加载识别模型（约 1 MB）…';
-  if (busy === 'correcting') status = `模型在听并校对… ${waited} 秒（通常 15–40 秒）`;
+  const percent = Math.round(progress * 100);
+  if (busy === 'detecting') {
+    status = step === 'look' ? '正在准备…'
+      : step === 'download' ? `正在下载钢琴模型（几十 MB，只有第一次慢）… ${percent}%`
+      : step === 'start' ? '正在启动钢琴模型…'
+      : step === 'notes' ? `钢琴模型在本机识别音符… ${percent}%`
+      : progress > 0 ? `本机识别音符… ${percent}%` : '正在加载识别模型（约 1 MB）…';
+  }
+  if (busy === 'correcting') status = result?.stage === 'piano' ? `正在识别速度、拍号和调… ${waited} 秒（通常 15–40 秒）` : `模型在听并校对… ${waited} 秒（通常 15–40 秒）`;
   // A piano's deep run also works out the pedal, which took it a few minutes longer.
   const deepTakes = (sent.current?.instrument || result?.instrument) === 'piano' ? '5–10 分钟' : '1–6 分钟';
   if (busy === 'deep') status = `精扒中… 已用 ${clock(waited)}（通常 ${deepTakes}）`;
@@ -263,7 +340,7 @@ export default function Transcriber({ statsId }) {
     <p className={styles.intro}>放一段吉他或钢琴独奏：录音、视频、录屏都行，也可以现场录。每次扒其中 {MAX_SECONDS} 秒，扒出每个音：卷帘、五线谱、六线谱和 MIDI。</p>
     {statsId && <ToyStats statsId={statsId} title="By Ear" countVisit viewsLabel="{n} 次访问" className={styles.stats} />}
     <div className={styles.panelBar}><div className={styles.panelTabs} role="tablist" aria-label="扒谱器">
-      {[['tool', '扒谱'], ['about', '怎么做到的']].map(([id, label]) => <button key={id} type="button" role="tab" id={id + '-tab'}
+      {[['tool', '扒谱'], ['about', '说明']].map(([id, label]) => <button key={id} type="button" role="tab" id={id + '-tab'}
         aria-selected={panel === id} aria-controls={id + '-panel'} tabIndex={panel === id ? 0 : -1}
         onClick={() => setPanel(id)} onKeyDown={event => {
           if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -329,7 +406,9 @@ export default function Transcriber({ statsId }) {
             {instruments.map(i => <button key={i.key} type="button" disabled={working} aria-pressed={instrument === i.key}
               onClick={() => setInstrument(i.key)}>{i.label}</button>)}
           </div>
-          <p className={styles.hint}>音符先在你的浏览器里识别，不上传。点「开始扒谱」后，选中的这段录音和识别到的音符会发给 OpenAI 的模型校对。</p>
+          <p className={styles.hint}>{instrument === 'piano' && local
+            ? '钢琴的音符和踏板直接在你的浏览器里扒，不上传录音，也不限次数。扒完后如果想自动识别速度和调，或者精扒，那时才会把这段录音发给 OpenAI。'
+            : '音符先在你的浏览器里识别，不上传。点「开始扒谱」后，选中的这段录音和识别到的音符会发给 OpenAI 的模型校对。'}</p>
           {error && <p role="alert" className={styles.error}>{error}</p>}
           <button type="button" className={styles.action} disabled={!track || working} onClick={transcribe}>
             {status || (track ? '开始扒谱' : '先放一段录音')}
@@ -347,6 +426,16 @@ export default function Transcriber({ statsId }) {
                 <p>模型会在沙盒里自己写分析代码，从录音重新扒一遍。测下来准得多，但要等 {deepTakes}，每天名额很少。
                   {result.instrument === 'guitar' && '吉他还会判断调弦和变调夹，标出每个音在哪根弦、第几品。'}
                   {result.instrument === 'piano' && '钢琴还会扒出延音踏板，试听和 MIDI 里都带上。'}</p></div>
+              <button type="button" disabled={working} onClick={deepen}>{busy === 'deep' ? '精扒中…' : '精扒这一段'}</button>
+            </div>}
+            {result.stage === 'piano' && !result.named && heard.current && api && <div className={styles.deep}>
+              <div><strong>五线谱还差速度、拍号和调</strong>
+                <p>音符和踏板已经扒好，卷帘、试听和 MIDI 现在就能用。五线谱暂时按默认的速度 100、4/4 拍、C 调排：你可以在上面直接改，也可以点「自动识别」，GPT-6.3 Astra 会听一遍这段录音，大约 20 秒。这一步会把录音发给 OpenAI，每人每天次数有限。</p></div>
+              <button type="button" disabled={working} onClick={nameSheet}>{busy === 'correcting' ? '识别中…' : '自动识别'}</button>
+            </div>}
+            {result.stage === 'piano' && result.named && result.deep && sent.current && <div className={styles.deep}>
+              <div><strong>听着不对？试试精扒</strong>
+                <p>GPT-6.3 Astra 会在沙盒里自己写分析代码，从录音重新扒出音符和踏板，换掉上面的结果。要等 {deepTakes}，每天名额很少。在我们测试的钢琴录音上，它不如上面这个结果准，所以只建议在明显扒错的时候用。</p></div>
               <button type="button" disabled={working} onClick={deepen}>{busy === 'deep' ? '精扒中…' : '精扒这一段'}</button>
             </div>}
           </ResultView>}
