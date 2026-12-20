@@ -1,4 +1,4 @@
-// Copies the samples By Ear's recorded voices need into public/voices/, so the
+// Copies the samples Note for Note's recorded voices need into public/voices/, so the
 // page plays them from this site and not from someone else's.
 //
 //   npm run voices:fetch            the files that are missing

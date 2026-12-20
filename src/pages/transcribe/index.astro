@@ -3,6 +3,6 @@ import Base from '../../layouts/Base.astro';
 import Transcriber from '../../components/transcribe/Transcriber.jsx';
 import { toyStatsId } from '@/lib/toys.mjs';
 ---
-<Base title="By Ear" description="放一段吉他或钢琴独奏，扒出每个音：卷帘、五线谱、六线谱和 MIDI。">
+<Base title="听音扒谱" description="放一段吉他或钢琴独奏，扒出每个音：卷帘、五线谱、六线谱和 MIDI。">
   <Transcriber client:load statsId={toyStatsId('transcribe')} />
 </Base>

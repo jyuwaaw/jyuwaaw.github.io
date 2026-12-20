@@ -17,7 +17,7 @@ export default function Piece({ piece }) {
   }, [piece]);
 
   return <section lang="zh-CN" className={'wrap ' + styles.page}>
-    <p className={styles.crumbs}><a href="/transcribe/">By Ear</a> / <a href={LIBRARY_PATH + '/'}>谱子库</a></p>
+    <p className={styles.crumbs}><a href="/transcribe/">听音扒谱</a> / <a href={LIBRARY_PATH + '/'}>谱子库</a></p>
     <h1 className={styles.pieceTitle}>{piece.title}</h1>
     <p className={styles.intro}>{piece.credit}。{piece.part ? `这里只有一段：${piece.part}。` : ''}
       <a href={piece.source} rel="noopener">去看原视频</a></p>

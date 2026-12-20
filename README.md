@@ -29,8 +29,8 @@ npm run build      # static site in dist/
 | `src/components/` | Astro components, plus React islands: `PhotoGallery.jsx`, `roast/` and `transcribe/`. |
 | `src/styles/global.css` | Design tokens and all shared styles. `gallery.css` is loaded only by the two albums. |
 | `lib/`, `scripts/` | Framework-independent gallery pipeline, theme bootstrap and their tests. |
-| `workers/homescreen/` | Cloudflare Worker behind Roast My Homescreen and By Ear. |
-| `tools/transcribe-eval/` | The accuracy measurements behind By Ear, and the scripts to repeat them. |
+| `workers/homescreen/` | Cloudflare Worker behind Roast My Homescreen and Note for Note. |
+| `tools/transcribe-eval/` | The accuracy measurements behind Note for Note, and the scripts to repeat them. |
 | `workers/photo-likes/` | Cloudflare Worker + D1 migrations behind Photography likes, and likes and view counts for toys. |
 | `lib/toys.mjs` | The toys on `/play/`. One entry gives a toy its card, like button and view count. |
 
@@ -192,8 +192,8 @@ deployment → Source** must be "GitHub Actions".
 
 `npm run build` runs `gallery:prepare` first and `clean-gallery-export`
 afterwards, so the deployed site contains only the prepared web images. It
-also runs `piano:prepare`, which copies the runtime of By Ear's piano model
-out of `node_modules` (see By Ear below).
+also runs `piano:prepare`, which copies the runtime of Note for Note's piano model
+out of `node_modules` (see Note for Note below).
 
 ## Appearance and typography
 
@@ -236,9 +236,9 @@ URL ending in `/review` and rebuild Pages. For local development, set the same U
 environment variable `PUBLIC_HOMESCREEN_API_URL` (for example in `.env.local`) and include your local
 site origin in the development Worker's `ALLOWED_ORIGINS`. Each new analysis calls OpenAI once; repeated downloads of the same share card reuse its review.
 
-## By Ear
+## Note for Note
 
-Open `/transcribe/` for By Ear: a recording of a solo guitar or piano, at most 30 seconds of it at a time, comes back as a piano roll, a score (with tab for guitar) and a MIDI file. The recording can be an audio file, a video or a screen recording (only its sound is decoded, by the browser), or a take from the microphone made on the page, with the browser's speech clean-up switched off. `lib/transcribe-input.mjs` has the limits; `record.js`, `Recorder.jsx` and `public/transcribe/take.js` are the microphone. A video's sound is read out of the file by `lib/transcribe-sound-track.mjs` rather than by the browser, because Safari's decoder does not open a `.mov`, which is what an iPhone hands a page, and because this way a video of any size can be used: only its index and its sound are read.
+Open `/transcribe/` for Note for Note (听音扒谱 on its own page, which is in Chinese): a recording of a solo guitar or piano, at most 30 seconds of it at a time, comes back as a piano roll, a score (with tab for guitar) and a MIDI file. The recording can be an audio file, a video or a screen recording (only its sound is decoded, by the browser), or a take from the microphone made on the page, with the browser's speech clean-up switched off. `lib/transcribe-input.mjs` has the limits; `record.js`, `Recorder.jsx` and `public/transcribe/take.js` are the microphone. A video's sound is read out of the file by `lib/transcribe-sound-track.mjs` rather than by the browser, because Safari's decoder does not open a `.mov`, which is what an iPhone hands a page, and because this way a video of any size can be used: only its index and its sound are read.
 
 - The notes are first found in the browser by [Basic Pitch](https://github.com/spotify/basic-pitch-ts) (`public/models/basic-pitch/`, Apache-2.0). Nothing is uploaded for this.
 - **Quick**, the default: the window and those notes go to the Worker's `/transcribe`, where one GPT-6.3 Astra call corrects them and names tempo, meter and key. About 20 seconds and 3 to 14 cents.

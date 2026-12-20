@@ -1,6 +1,6 @@
 # Voices
 
-The instrument samples By Ear (`/transcribe/`) plays a transcription on. They
+The instrument samples Note for Note (`/transcribe/`) plays a transcription on. They
 are copies, kept here so the page plays them from this site and does not send
 its visitors to anyone else's. None of them was recorded or edited for this
 site.

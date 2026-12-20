@@ -1,6 +1,6 @@
 # Transkun
 
-The piano model By Ear (`/transcribe/`) runs in the visitor's browser: the
+The piano model Note for Note (`/transcribe/`) runs in the visitor's browser: the
 network of [Transkun](https://github.com/Yujia-Yan/Transkun) 2.0.1 by Yujia
 Yan, Frank Cwitkowitz and Zhiyao Duan, with the weights its Python package
 ships. It was not trained or changed for this site, only converted. Transkun is
