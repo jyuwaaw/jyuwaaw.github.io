@@ -96,13 +96,15 @@ ul[role="list"],ol[role="list"]{ list-style:none; }
 /* The pill clips what is outside it, so the focus ring is drawn inside. */
 .lang-switch a:focus-visible{ outline-offset:-2px; border-radius:999px; }
 .lang-switch a[aria-current="true"]:focus-visible{ outline-color:var(--bg); }
-/* From just above the phone layout, which ends at 740px: a zoomed browser can be 740.5px wide. */
-@media (min-width:740.01px){ .site-nav .lang-switch{ margin-right:-14px; } }
-/* Just above the phone layout the row has no room to spare for the switch, so a header that has one closes up. */
-@media (min-width:740.01px) and (max-width:820px){
-  .site-nav:has(.lang-switch){ gap:18px; }
-  .site-nav:has(.lang-switch) .nav-links{ gap:10px; }
-  .lang-switch a{ padding:4px 10px; }
+/* Wider than the phone layout: the opposite of that layout's own query, so no width gets both or neither. */
+@media not all and (max-width:740px){
+  .site-nav .lang-switch{ margin-right:-14px; }
+  /* Just above the phone layout the row has no room to spare for the switch, so a header that has one closes up. */
+  @media (max-width:820px){
+    .site-nav:has(.lang-switch){ gap:18px; }
+    .site-nav:has(.lang-switch) .nav-links{ gap:10px; }
+    .lang-switch a{ padding:4px 10px; }
+  }
 }
 /* On the narrowest phones the name, the switch and the theme button share one row. */
 @media (max-width:380px){
