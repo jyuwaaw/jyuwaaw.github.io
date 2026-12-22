@@ -3,7 +3,7 @@ import { flattenImage, prepareImage, saveReview } from './images';
 import { MAX_SCREENSHOTS, scoreDimensions } from '@/lib/homescreen-review.mjs';
 import MaskEditor from './MaskEditor';
 import Privacy from './Privacy';
-import ToyStats from '../ToyStats.jsx';
+import ToyStats, { likeLabelZh } from '../ToyStats.jsx';
 import { example } from './example.js';
 import styles from './screen.module.css';
 
@@ -153,7 +153,7 @@ export default function Homescreen({ statsId }) {
     {draggingFiles && <div className={styles.dropOverlay} aria-hidden="true"><strong>松开即可添加截图</strong></div>}
     <h1>桌面锐评<span>.</span><small lang="en">Roast My Homescreen</small></h1>
     <p className={styles.intro}>放上你的手机主屏，猜猜桌面的 MBTI，看看哪个细节最抢戏。</p>
-    {statsId && <ToyStats statsId={statsId} title="桌面锐评" countVisit viewsLabel="{n} 次访问" className={styles.stats} />}
+    {statsId && <ToyStats statsId={statsId} title="桌面锐评" countVisit viewsLabel="{n} 次访问" likeLabel={likeLabelZh('桌面锐评')} className={styles.stats} />}
     <div className={styles.panelTabs} role="tablist" aria-label="桌面锐评">
       {['review', 'privacy'].map(id => <button key={id} type="button" role="tab" id={id + '-tab'}
         aria-selected={panel === id} aria-controls={id + '-panel'} tabIndex={panel === id ? 0 : -1}

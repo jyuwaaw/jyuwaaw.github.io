@@ -9,7 +9,7 @@ import { audioContext, decode, decodeFile, monoWindow, peaks, play, wavDataUrl }
 import About from './About.jsx';
 import Recorder from './Recorder.jsx';
 import ResultView from './ResultView.jsx';
-import ToyStats from '../ToyStats.jsx';
+import ToyStats, { likeLabelZh } from '../ToyStats.jsx';
 import { example } from './example.js';
 import styles from './transcribe.module.css';
 
@@ -376,7 +376,7 @@ export default function Transcriber({ statsId }) {
     {dragging && <div className={styles.dropOverlay} aria-hidden="true"><strong>松开即可放入</strong></div>}
     <h1>听音扒谱<span>.</span><small lang="en">Note for Note</small></h1>
     <p className={styles.intro}>放一段吉他或钢琴独奏：录音、视频、录屏都行，也可以现场录。每次扒其中 {MAX_SECONDS} 秒，扒出每个音：卷帘、五线谱、六线谱和 MIDI。</p>
-    {statsId && <ToyStats statsId={statsId} title="听音扒谱" countVisit viewsLabel="{n} 次访问" className={styles.stats} />}
+    {statsId && <ToyStats statsId={statsId} title="听音扒谱" countVisit viewsLabel="{n} 次访问" likeLabel={likeLabelZh('听音扒谱')} className={styles.stats} />}
     <div className={styles.panelBar}><div className={styles.panelTabs} role="tablist" aria-label="听音扒谱">
       {[['tool', '扒谱'], ['about', '说明']].map(([id, label]) => <button key={id} type="button" role="tab" id={id + '-tab'}
         aria-selected={panel === id} aria-controls={id + '-panel'} tabIndex={panel === id ? 0 : -1}
