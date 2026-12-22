@@ -40,7 +40,8 @@ export async function record({ onProgress, onFull, signal }) {
   let source, node, mute;
   try {
     worklet ||= ctx.audioWorklet.addModule(WORKLET);
-    await worklet;
+    // A failed download must not stick: the next try loads the module again.
+    try { await worklet; } catch (error) { worklet = null; throw error; }
     if (!signal?.aborted) await ctx.resume();
     if (signal?.aborted) throw calledOff();
     source = ctx.createMediaStreamSource(stream);
@@ -50,11 +51,10 @@ export async function record({ onProgress, onFull, signal }) {
     mute = ctx.createGain();
     mute.gain.value = 0;
     source.connect(node).connect(mute).connect(ctx.destination);
-  } catch (error) {
+  } catch {
     close();
-    if (error.name === 'AbortError') throw error;
-    // A failed download must not stick: the next try loads the module again.
-    worklet = null;
+    // Called off by whoever asked for the take, whatever else went wrong meanwhile.
+    if (signal?.aborted) throw calledOff();
     throw new Error('录音没能开始，请改成选文件。');
   }
   signal?.removeEventListener('abort', close);
