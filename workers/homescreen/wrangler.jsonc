@@ -5,6 +5,9 @@
   "vars": {
     "ALLOWED_ORIGINS": "https://jyuwaaw.github.io",
     "OPENAI_MODEL": "gpt-5.4-mini",
+    // Roast My Homescreen: reviews a day, for everybody. A share card made with masks is a second
+    // review. What one review costs has not been measured.
+    "REVIEW_DAILY_LIMIT": "100",
     "QUADRANT_MODEL": "gpt-6.2-sol",
     "QUADRANT_EFFORT": "medium",
     // About $4 a day at ~4 cents per call with gpt-6.2-sol.
@@ -37,6 +40,8 @@
     "TRANSCRIBE_LAUNCH": "2026-12-21",
     "TRANSCRIBE_LAUNCH_LIMITS": "3:90/8,7:60/5,14:40/4"
   },
+  // 00:20 UTC, every day: deletes the visitor counts of the days before (`scheduled` in index.mjs).
+  "triggers": { "crons": ["20 0 * * *"] },
   "d1_databases": [{
     "binding": "QUADRANT_DB",
     "database_name": "homescreen-quadrant",
@@ -44,6 +49,7 @@
     "migrations_dir": "migrations"
   }],
   "ratelimits": [
+    // Starts a minute for one visitor (an IPv4 address or an IPv6 /64), shared by the three tools.
     { "name": "REVIEW_LIMIT", "namespace_id": "1849", "simple": { "limit": 5, "period": 60 } },
     // /transcribe/result is polled every few seconds while one transcription runs.
     { "name": "POLL_LIMIT", "namespace_id": "1850", "simple": { "limit": 40, "period": 60 } }
