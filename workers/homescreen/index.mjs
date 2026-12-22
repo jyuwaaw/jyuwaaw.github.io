@@ -152,7 +152,7 @@ export default {
     }
     if (path === '/quadrant') {
       try {
-        const { success } = await env.REVIEW_LIMIT.limit({ key: request.headers.get('CF-Connecting-IP') || 'local' });
+        const { success } = await env.REVIEW_LIMIT.limit({ key: visitor });
         if (!success) return reply(429, { error: '画得有点快，一分钟后再来。' });
         if (Number(request.headers.get('content-length')) > 64 * 1024) return reply(413, { error: '名单太长了。' });
         const names = readNames(await request.json().catch(() => null));
@@ -168,10 +168,15 @@ export default {
       }
     }
     try {
-      const { success } = await env.REVIEW_LIMIT.limit({ key: request.headers.get('CF-Connecting-IP') || 'local' });
+      const { success } = await env.REVIEW_LIMIT.limit({ key: visitor });
       if (!success) return reply(429, { error: '点评得有点快，一分钟后再来。' });
       const images = await readImages(request).catch(() => null);
       if (!images) return reply(400, { error: `请选择 1–${MAX_SCREENSHOTS} 张较小的桌面截图。` });
+      // The minute limit is one visitor's; many addresses could still run up a bill, so the day has
+      // a count for everybody, as the other two tools have. Without one the route does not run.
+      const limit = Number(env.REVIEW_DAILY_LIMIT);
+      if (!env.QUADRANT_DB || !(limit > 0)) return reply(503, { error: '点评服务还没有配置好。' });
+      if (!await takeDailySlot(env.QUADRANT_DB, limit, new Date(), 'review:')) return reply(429, { error: '今天的点评额度用完了，明天再来。' });
       const response = await fetch('https://api.openai.com/v1/responses', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, 'Content-Type': 'application/json' },

@@ -26,7 +26,9 @@ async function screen(appNames = []) {
 
 const [sparse, mixed] = await Promise.all([screen(), screen(['Discord','Maps','Camera','WeChat','Notes','Instagram','Calculator','Files'])]);
 const env = { ALLOWED_ORIGINS: origin, OPENAI_MODEL: 'gpt-5.4-mini', OPENAI_API_KEY: process.env.OPENAI_API_KEY,
-  REVIEW_LIMIT: { limit: async () => ({ success: true }) } };
+  REVIEW_LIMIT: { limit: async () => ({ success: true }) },
+  // A stand-in for the day's count, which lets this script's three reviews through.
+  REVIEW_DAILY_LIMIT: '100', QUADRANT_DB: { prepare: () => ({ bind: () => ({ first: async () => ({ calls: 1 }) }) }) } };
 const cases = [['one widget', [sparse], false], ['one mixed page', [mixed], true], ['sparse then mixed', [sparse, mixed], true]];
 const results = await Promise.allSettled(cases.map(async ([name, images, expectType]) => {
   const req = new Request(endpoint, { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ images }) });

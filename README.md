@@ -246,6 +246,7 @@ Set the GitHub Actions repository variable `HOMESCREEN_API_URL` to the Worker's 
 URL ending in `/review` and rebuild Pages. For local development, set the same URL in the
 environment variable `PUBLIC_HOMESCREEN_API_URL` (for example in `.env.local`) and include your local
 site origin in the development Worker's `ALLOWED_ORIGINS`. Each new analysis calls OpenAI once; repeated downloads of the same share card reuse its review.
+A day has at most `REVIEW_DAILY_LIMIT` reviews for everybody (100), counted in the quadrant chart's D1 table under its own prefix; past that the page says to come back tomorrow, and without the count the route does not run.
 
 ## Note for Note
 
