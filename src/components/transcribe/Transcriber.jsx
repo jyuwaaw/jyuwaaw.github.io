@@ -226,18 +226,23 @@ export default function Transcriber({ statsId }) {
   // A piano's notes and pedal from the piano model, or null where this browser
   // does not get it. Where it should have run and did not, nothing is sent
   // anywhere in its place: the page was saying that nothing would be, so it
-  // says what happened and leaves the other way to a second click.
+  // says what happened and leaves the other way to a second click. That holds
+  // too when the browser had the model as the page said so and has lost it by
+  // the click: `local` is what the visitor was reading when they clicked.
   async function pianoModel() {
     if (pianoFailed.current) return null;
     let found = null;
     try {
       setStep('look');
-      const { PIANO_SAMPLE_RATE, pianoNotes, pianoProvider } = await import('./piano.js');
+      const { PIANO_SAMPLE_RATE, pianoNotes, pianoProvider, pianoRoute } = await import('./piano.js');
       const provider = await pianoProvider();
-      if (!provider) return null;
-      setStep('download');
-      found = await pianoNotes(await monoWindow(track.buffer, start, length, PIANO_SAMPLE_RATE), length, provider,
-        (stage, done) => { setStep(stage); setProgress(done); });
+      const route = pianoRoute({ provider, promised: local });
+      if (route === 'detector') return null;
+      if (route === 'model') {
+        setStep('download');
+        found = await pianoNotes(await monoWindow(track.buffer, start, length, PIANO_SAMPLE_RATE), length, provider,
+          (stage, done) => { setStep(stage); setProgress(done); });
+      }
     } catch (error) {
       console.warn('The piano model did not run.', error);
     } finally { setStep(''); setProgress(0); }
