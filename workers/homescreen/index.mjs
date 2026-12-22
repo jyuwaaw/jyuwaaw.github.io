@@ -98,7 +98,9 @@ export default {
         const { status, result, error } = await transcribe.result(body.id, body.count, env);
         return reply(status, result || { error });
       } catch {
-        return reply(502, { error: '暂时取不到结果，请稍后重试。' });
+        // A check that timed out or lost its connection says nothing about the run, which goes on
+        // and is paid for. 503 is what the page waits through; 502 would make it give the run up.
+        return reply(503, { error: '暂时取不到结果，请稍后重试。' });
       }
     }
     if (path === '/transcribe/cancel') {
