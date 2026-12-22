@@ -2,7 +2,7 @@
 // page loads at run time from /vendor/ort/ rather than through the bundler:
 // its WebAssembly file is 29 MB and has to sit next to the script that loads it.
 // This copies the three files of its WebGPU build out of node_modules. They are
-// not committed; `npm run build` runs this first.
+// not committed; `npm run build` and `npm run dev` run this first.
 import { copyFile, mkdir, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 

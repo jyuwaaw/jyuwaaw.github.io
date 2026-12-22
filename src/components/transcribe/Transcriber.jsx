@@ -64,8 +64,19 @@ async function call(path, body) {
   return data;
 }
 
-// Asks until the answer is there. One missed poll is not a failed
-// transcription, so rate limits and network blips get a few more tries.
+// Starts a run on the server. Null when the visitor gave up while the request
+// was on its way: the run it started is stopped there, or it would go on
+// costing with nobody waiting for it.
+async function begin(body, alive) {
+  const started = await call('', body);
+  if (alive()) return started;
+  call('/cancel', { id: started.id }).catch(() => {});
+  return null;
+}
+
+// Asks until the answer is there, or gives null once the visitor has given up.
+// One missed poll is not a failed transcription, so rate limits and network
+// blips get a few more tries.
 async function waitFor(id, count, { every, limit, alive }) {
   const deadline = Date.now() + limit;
   let misses = 0;
@@ -74,9 +85,12 @@ async function waitFor(id, count, { every, limit, alive }) {
     if (!alive()) return null;
     try {
       const data = await call('/result', { id, count });
+      // An answer that arrives after giving up is not shown.
+      if (!alive()) return null;
       if (data.state === 'done') return data;
       misses = 0;
     } catch (error) {
+      if (!alive()) return null;
       const passing = !error.status || error.status === 429 || error.status === 503;
       if (!passing || ++misses > 5) throw error;
     }
@@ -273,7 +287,8 @@ export default function Transcriber({ statsId }) {
     setBusy('correcting');
     const audio = await wavDataUrl(await monoWindow(track.buffer, start, length, UPLOAD_SAMPLE_RATE), UPLOAD_SAMPLE_RATE);
     if (!alive()) return;
-    const started = await call('', { audio, instrument, notes: rows, mode: 'quick' });
+    const started = await begin({ audio, instrument, notes: rows, mode: 'quick' }, alive);
+    if (!started) return;
     sent.current = { audio, instrument, rows, base };
     job.current = started.id;
     const answer = await waitFor(started.id, rows.length, { every: 3000, limit: 5 * 60000, alive });
@@ -290,7 +305,8 @@ export default function Transcriber({ statsId }) {
     const audio = await wavDataUrl(await monoWindow(buffer, base.start, base.seconds, UPLOAD_SAMPLE_RATE), UPLOAD_SAMPLE_RATE);
     if (!alive()) return;
     const rows = strongest(piano.rows);
-    const started = await call('', { audio, instrument: base.instrument, notes: rows, mode: 'quick' });
+    const started = await begin({ audio, instrument: base.instrument, notes: rows, mode: 'quick' }, alive);
+    if (!started) return;
     sent.current = { audio, instrument: base.instrument, rows, base };
     job.current = started.id;
     const answer = await waitFor(started.id, rows.length, { every: 3000, limit: 5 * 60000, alive });
@@ -301,7 +317,8 @@ export default function Transcriber({ statsId }) {
 
   const deepen = () => work('deep', async alive => {
     const { audio, rows, base } = sent.current;
-    const started = await call('', { audio, instrument: sent.current.instrument, mode: 'deep' });
+    const started = await begin({ audio, instrument: sent.current.instrument, mode: 'deep' }, alive);
+    if (!started) return;
     job.current = started.id;
     const answer = await waitFor(started.id, 0, { every: 8000, limit: 20 * 60000, alive });
     if (!answer) return;

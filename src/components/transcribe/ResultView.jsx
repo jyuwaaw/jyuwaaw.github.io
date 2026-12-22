@@ -92,6 +92,7 @@ export default function ResultView({ result, badge, recording, onPlay, credit, c
       recorded = await voiceFor(withVoice, notes);
     }
     if (asked.current !== mine) return;
+    setWaiting(false);
     const next = play({ buffer, start: result.start, seconds: result.seconds, notes, mix: heard, from,
       voice: recorded || (result.instrument === 'guitar' ? 'string' : 'tone'),
       onEnd: () => { playing.current = null; setPlayer(null); } });
@@ -108,7 +109,9 @@ export default function ResultView({ result, badge, recording, onPlay, credit, c
     else { fetches.current++; setFetching(null); setVoiceError(''); }
   }
 
-  const abc = useMemo(() => toAbc(result.notes, { ...sheet, instrument: result.instrument }), [result, sheet]);
+  // A guitar tuned down has notes below a standard guitar's lowest; its tab says how far down it goes.
+  const lowest = result.tab ? Math.min(...result.tab.tuning) + result.tab.capo : undefined;
+  const abc = useMemo(() => toAbc(result.notes, { ...sheet, instrument: result.instrument, lowest }), [result, sheet, lowest]);
   const rung = useMemo(() => result.pedal ? sustained(result.notes, result.pedal) : null, [result]);
   const meter = sheet.meter.join('/');
   // Only a result with fingering has a tab of its own to show.

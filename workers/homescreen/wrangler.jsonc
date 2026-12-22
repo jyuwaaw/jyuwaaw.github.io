@@ -9,7 +9,10 @@
     "QUADRANT_EFFORT": "medium",
     // About $4 a day at ~4 cents per call with gpt-6.2-sol.
     "QUADRANT_DAILY_LIMIT": "100",
-    // Quick transcription: 3 to 14 cents a call with gpt-6.3-astra, so $1–4 a day at most.
+    // Quick transcription: the calls measured cost 3 to 14 cents with gpt-6.3-astra, so $1–4 a day
+    // at those prices. The dollar figures in this file are what runs have cost, not a ceiling: a
+    // daily count caps how many runs start, and one run may write up to 40,000 tokens (80,000 for
+    // a deep one), which at $40 a million is $1.60 (or $3.20) before its input and tools.
     "TRANSCRIBE_MODEL": "gpt-6.3-astra",
     "TRANSCRIBE_EFFORT": "medium",
     "TRANSCRIBE_DAILY_LIMIT": "30",
@@ -27,9 +30,10 @@
     // A launch: more runs a day at first, back to the two counts above by itself.
     // TRANSCRIBE_LAUNCH is the first day (YYYY-MM-DD, a UTC day, which starts at 08:00 in Beijing);
     // empty means no launch. Each step is "<days from the launch>:<quick>/<deep>".
-    // At the most each run has cost (14 cents quick, $1.33 deep at high effort) these steps allow
-    // $23 a day for three days, $15 for four and $11 for seven: about $206 in two weeks if every
-    // run were used, against $115 at the usual counts.
+    // At the most a run has cost so far (14 cents quick, $1.33 deep at high effort) these steps
+    // come to $23 a day for three days, $15 for four and $11 for seven: about $206 in two weeks if
+    // every run were used, against $115 at the usual counts. Runs at their token caps would cost
+    // more: about $170 on one of the first three days and $58 on a usual one, for the output alone.
     "TRANSCRIBE_LAUNCH": "2026-12-21",
     "TRANSCRIBE_LAUNCH_LIMITS": "3:90/8,7:60/5,14:40/4"
   },

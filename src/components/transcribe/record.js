@@ -19,7 +19,9 @@ const REASONS = {
 // called about a dozen times a second; `onFull()` once the take is as long as
 // one may be, and it is then for the caller to stop it. Resolves when sound is
 // arriving, with `stop()`, which gives the take as an AudioBuffer, and `cancel()`.
-export async function record({ onProgress, onFull }) {
+// `signal` calls it off before that: the microphone is let go at once, however
+// long the rest of the start would have taken.
+export async function record({ onProgress, onFull, signal }) {
   const ctx = audioContext();
   if (!navigator.mediaDevices?.getUserMedia || !ctx.audioWorklet) throw new Error('这个浏览器不能直接录音，请改成选文件。');
   let stream;
@@ -31,11 +33,16 @@ export async function record({ onProgress, onFull }) {
     throw new Error(REASONS[error.name] || '麦克风打不开，请改成选文件。');
   }
   const close = () => stream.getTracks().forEach(track => track.stop());
+  const calledOff = () => Object.assign(new Error('录音取消了。'), { name: 'AbortError' });
+  if (signal?.aborted) { close(); throw calledOff(); }
+  // A download that hangs or an audio clock that will not start must not keep the microphone open.
+  signal?.addEventListener('abort', close, { once: true });
   let source, node, mute;
   try {
     worklet ||= ctx.audioWorklet.addModule(WORKLET);
     await worklet;
-    await ctx.resume();
+    if (!signal?.aborted) await ctx.resume();
+    if (signal?.aborted) throw calledOff();
     source = ctx.createMediaStreamSource(stream);
     // One channel, so a stereo microphone is mixed down rather than half kept.
     node = new AudioWorkletNode(ctx, 'take', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
@@ -43,12 +50,14 @@ export async function record({ onProgress, onFull }) {
     mute = ctx.createGain();
     mute.gain.value = 0;
     source.connect(node).connect(mute).connect(ctx.destination);
-  } catch {
+  } catch (error) {
+    close();
+    if (error.name === 'AbortError') throw error;
     // A failed download must not stick: the next try loads the module again.
     worklet = null;
-    close();
     throw new Error('录音没能开始，请改成选文件。');
   }
+  signal?.removeEventListener('abort', close);
 
   const limit = Math.round(MAX_RECORD_SECONDS * ctx.sampleRate);
   const blocks = [];

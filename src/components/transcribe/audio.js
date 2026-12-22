@@ -81,7 +81,11 @@ export async function decodeFile(file) {
   let bytes;
   try { bytes = await file.arrayBuffer(); }
   catch { throw new Error('文件没能读进来，请再试一次。'); }
-  return decode(bytes, kind === 'video' ? NO_SOUND : UNREADABLE);
+  const buffer = await decode(bytes, kind === 'video' ? NO_SOUND : UNREADABLE);
+  // Where the browser could not tell beforehand how long the file plays, it is known now.
+  const stillTooLong = fileRefusal({ size: 0, seconds: buffer.duration });
+  if (stillTooLong) throw new Error(stillTooLong);
+  return buffer;
 }
 
 // One window of the recording, mixed to mono at the given rate.

@@ -30,7 +30,10 @@ export default function Recorder({ onTake, onFail, onCancel }) {
   useEffect(() => {
     let gone = false;
     let held = 0;
+    // Leaving before the microphone has started lets go of it at once.
+    const leaving = new AbortController();
     record({
+      signal: leaving.signal,
       onProgress(at, peak) {
         // The meter falls back slowly, so a single plucked note can be seen.
         held = Math.max(peak, held * 0.8);
@@ -43,7 +46,7 @@ export default function Recorder({ onTake, onFail, onCancel }) {
       take.current = recorder;
       setPhase('recording');
     }, error => { if (!gone) latest.current.onFail(error.message); });
-    return () => { gone = true; take.current?.cancel(); take.current = null; };
+    return () => { gone = true; leaving.abort(); take.current?.cancel(); take.current = null; };
   }, []);
 
   const title = phase === 'asking' ? '等待麦克风…' : phase === 'saving' ? '正在保存…' : '正在录音';
