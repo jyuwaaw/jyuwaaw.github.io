@@ -156,8 +156,9 @@ export const tabSchema = record({ ...description, tuning: { type: 'array', items
 export const pedalSchema = record({ ...description, notes: rows, pedal: rows });
 
 // Reads the JSON body without trusting Content-Length, and stops at the cap.
-async function readBody(request) {
-  if (Number(request.headers.get('content-length')) > MAX_BODY) return null;
+// Null when there is no body, it is longer than `cap` bytes, or it is not JSON.
+export async function readBody(request, cap = MAX_BODY) {
+  if (Number(request.headers.get('content-length')) > cap) return null;
   const reader = request.body?.getReader();
   if (!reader) return null;
   const chunks = [];
@@ -166,14 +167,20 @@ async function readBody(request) {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_BODY) { await reader.cancel(); return null; }
+    if (size > cap) { await reader.cancel(); return null; }
     chunks.push(value);
   }
   try { return JSON.parse(await new Blob(chunks).text()); } catch { return null; }
 }
+// A poll or a cancel is an id and a number.
+export const MAX_SMALL_BODY = 1024;
 
 // The recording must be the WAV the page encodes, and no longer than the cap.
-// Only the header is decoded: the length follows from the size.
+// Only the header is decoded: the length follows from the size, and the header
+// has to agree with that size. The rest of the base64 is not scanned here, which
+// would cost processor time on every request: a recording that is damaged
+// further in is turned down by the model service, and the request that carried
+// it has used one of its sender's own runs of the day.
 function readAudio(audio) {
   if (typeof audio !== 'string' || !audio.startsWith(WAV_PREFIX)) return null;
   const base64 = audio.slice(WAV_PREFIX.length);
@@ -182,7 +189,8 @@ function readAudio(audio) {
   try { header = Uint8Array.from(atob(base64.slice(0, 60)), c => c.charCodeAt(0)); } catch { return null; }
   const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
   const seconds = wavSeconds(header, base64.length / 4 * 3 - padding);
-  return seconds !== null && seconds >= 1 && seconds <= MAX_SECONDS + 0.5 ? audio : null;
+  // The page cuts its window to the sample, so a hundredth of a second is all the slack there is.
+  return seconds !== null && seconds >= 1 && seconds <= MAX_SECONDS + 0.01 ? audio : null;
 }
 
 // Deep mode works from the recording alone, so it needs no candidates.
@@ -273,10 +281,12 @@ export async function start(input, env) {
 export const responseId = id => typeof id === 'string' && /^resp_[A-Za-z0-9_-]{8,120}$/.test(id);
 
 // Stops a run whose visitor gave up, so it stops costing. Best effort: a run
-// that already finished stays finished.
+// that already finished stays finished. Whether the model service took the
+// request, so that the page is not told a run has stopped when it has not.
 export async function cancel(id, env) {
   const response = await api('/responses/' + id + '/cancel', env, { method: 'POST' });
   if (!response.ok) console.log('transcribe cancel failed', response.status);
+  return response.ok;
 }
 
 export async function result(id, count, env) {

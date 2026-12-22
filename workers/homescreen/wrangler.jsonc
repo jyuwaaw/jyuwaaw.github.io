@@ -37,6 +37,8 @@
     "TRANSCRIBE_LAUNCH": "2026-12-21",
     "TRANSCRIBE_LAUNCH_LIMITS": "3:90/8,7:60/5,14:40/4"
   },
+  // 00:20 UTC, every day: deletes the visitor counts of the days before (`scheduled` in index.mjs).
+  "triggers": { "crons": ["20 0 * * *"] },
   "d1_databases": [{
     "binding": "QUADRANT_DB",
     "database_name": "homescreen-quadrant",

@@ -90,8 +90,8 @@ export default {
         // Polled every few seconds while a transcription runs, so it has its own, looser limit.
         const { success } = await env.POLL_LIMIT.limit({ key: visitor });
         if (!success) return reply(429, { error: '问得太勤了，稍等几秒。' });
-        if (Number(request.headers.get('content-length')) > 1024) return reply(413, { error: '请求太大了。' });
-        const body = await request.json().catch(() => null);
+        if (Number(request.headers.get('content-length')) > transcribe.MAX_SMALL_BODY) return reply(413, { error: '请求太大了。' });
+        const body = await transcribe.readBody(request, transcribe.MAX_SMALL_BODY);
         if (!transcribe.responseId(body?.id) || !Number.isInteger(body.count) || body.count < 0 || body.count > MAX_CANDIDATES) {
           return reply(400, { error: '请求不完整。' });
         }
@@ -105,10 +105,10 @@ export default {
       try {
         const { success } = await env.POLL_LIMIT.limit({ key: visitor });
         if (!success) return reply(429, { error: '问得太勤了，稍等几秒。' });
-        if (Number(request.headers.get('content-length')) > 1024) return reply(413, { error: '请求太大了。' });
-        const body = await request.json().catch(() => null);
+        if (Number(request.headers.get('content-length')) > transcribe.MAX_SMALL_BODY) return reply(413, { error: '请求太大了。' });
+        const body = await transcribe.readBody(request, transcribe.MAX_SMALL_BODY);
         if (!transcribe.responseId(body?.id)) return reply(400, { error: '请求不完整。' });
-        await transcribe.cancel(body.id, env);
+        if (!await transcribe.cancel(body.id, env)) return reply(502, { error: '没能取消，它会自己结束。' });
         return reply(200, { state: 'cancelled' });
       } catch {
         return reply(502, { error: '没能取消，它会自己结束。' });
@@ -122,19 +122,23 @@ export default {
         if (!input) return reply(400, { error: `需要一段 ${MAX_SECONDS} 秒以内的录音和识别到的音符。` });
         // Deep runs cost about thirty times a quick one, so they have their own, smaller daily count.
         const deep = input.mode === 'deep';
-        const limits = transcribe.dailyLimits(env);
+        // One reading of the clock for everything that is counted by the day: a request that
+        // arrives around midnight is then counted in one day, not in two.
+        const now = new Date();
+        const limits = transcribe.dailyLimits(env, now);
         const limit = deep ? limits.deep : limits.quick;
         if (!env.QUADRANT_DB || !(limit > 0)) return reply(503, { error: deep ? '精扒还没有开放。' : '扒谱还没有配置好。' });
         // The visitor's own share comes first: a refused request then takes nothing from everybody's day.
         const share = transcribe.visitorLimits(env)[deep ? 'deep' : 'quick'];
         if (share > 0) {
-          const scope = transcribe.visitorScope(await transcribe.visitorName(visitor, env.OPENAI_API_KEY), deep);
-          if (!await takeDailySlot(env.QUADRANT_DB, share, new Date(), scope)) {
+          const scope = transcribe.visitorScope(await transcribe.visitorName(visitor, env.OPENAI_API_KEY, now), deep);
+          if (!await takeDailySlot(env.QUADRANT_DB, share, now, scope)) {
             return reply(429, { error: deep ? '你今天的精扒次数用完了，明天再来。' : '你今天的扒谱次数用完了，明天再来。' });
           }
-          await transcribe.forgetVisitors(env.QUADRANT_DB).catch(() => {});
+          // The daily timer below does this too; here it keeps a busy day's table short.
+          await transcribe.forgetVisitors(env.QUADRANT_DB, now).catch(error => console.log('transcribe visitors not cleared', String(error).slice(0, 200)));
         }
-        if (!await takeDailySlot(env.QUADRANT_DB, limit, new Date(), deep ? 'transcribe-deep:' : 'transcribe:')) {
+        if (!await takeDailySlot(env.QUADRANT_DB, limit, now, deep ? 'transcribe-deep:' : 'transcribe:')) {
           return reply(429, { error: deep ? '今天的精扒额度用完了，明天再来。' : '今天的额度用完了，明天再来。' });
         }
         const { status, result, error } = await transcribe.start(input, env);
@@ -200,5 +204,10 @@ export default {
     } catch {
       return reply(502, { error: '暂时无法取得点评，请稍后重试。' });
     }
+  },
+  // Once a day (the `triggers` in wrangler.jsonc): the visitor counts of days that
+  // have passed are deleted, also on a day when nobody starts a transcription.
+  async scheduled(controller, env) {
+    if (env.QUADRANT_DB) await transcribe.forgetVisitors(env.QUADRANT_DB);
   },
 };
