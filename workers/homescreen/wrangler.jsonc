@@ -8,6 +8,10 @@
     // Roast My Homescreen: reviews a day, for everybody. A share card made with masks is a second
     // review. What one review costs has not been measured.
     "REVIEW_DAILY_LIMIT": "100",
+    // One visitor's share of those (an IPv4 address or an IPv6 /64), so that using up the day takes
+    // many addresses. Kept as on /transcribe: under a keyed digest of the day and the network, not
+    // the address, and deleted once the day has passed. "0" keeps no share.
+    "REVIEW_VISITOR_DAILY_LIMIT": "10",
     "QUADRANT_MODEL": "gpt-6.2-sol",
     "QUADRANT_EFFORT": "medium",
     // About $4 a day at ~4 cents per call with gpt-6.2-sol.

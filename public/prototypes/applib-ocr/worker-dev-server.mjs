@@ -20,6 +20,7 @@ const env = {
   QUADRANT_MODEL: process.env.QUADRANT_MODEL || 'gpt-6.2-sol',
   QUADRANT_DAILY_LIMIT: '1000',
   REVIEW_DAILY_LIMIT: '1000',
+  REVIEW_VISITOR_DAILY_LIMIT: '0',
   QUADRANT_DB,
   REVIEW_LIMIT: { limit: async () => ({ success: true }) },
 };

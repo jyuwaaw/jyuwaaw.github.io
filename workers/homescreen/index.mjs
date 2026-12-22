@@ -176,7 +176,16 @@ export default {
       // a count for everybody, as the other two tools have. Without one the route does not run.
       const limit = Number(env.REVIEW_DAILY_LIMIT);
       if (!env.QUADRANT_DB || !(limit > 0)) return reply(503, { error: '点评服务还没有配置好。' });
-      if (!await takeDailySlot(env.QUADRANT_DB, limit, new Date(), 'review:')) return reply(429, { error: '今天的点评额度用完了，明天再来。' });
+      const now = new Date();
+      // The visitor's own share comes first, as on /transcribe: without it one address at five a
+      // minute uses up everybody's day in twenty minutes, and a refused visitor takes nothing from it.
+      // The name starts with "visitor-", which is what the daily clean-up deletes by.
+      const share = Number(env.REVIEW_VISITOR_DAILY_LIMIT) || 0;
+      if (share > 0) {
+        const scope = `visitor-review:${await transcribe.visitorName(visitor, env.OPENAI_API_KEY, now)}:`;
+        if (!await takeDailySlot(env.QUADRANT_DB, share, now, scope)) return reply(429, { error: '你今天的点评次数用完了，明天再来。' });
+      }
+      if (!await takeDailySlot(env.QUADRANT_DB, limit, now, 'review:')) return reply(429, { error: '今天的点评额度用完了，明天再来。' });
       const response = await fetch('https://api.openai.com/v1/responses', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, 'Content-Type': 'application/json' },
