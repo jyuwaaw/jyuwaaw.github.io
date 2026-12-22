@@ -254,14 +254,16 @@ export default function Transcriber({ statsId }) {
     let found = null;
     try {
       setStep('look');
+      // From the click on, the notice changes only by what this click finds out: an answer to an
+      // earlier question that is still on its way is dropped, and one that has just arrived is undone.
+      asked.current++;
+      setLocal(local);
       // After a failure the model is not asked for again, so the other way does not wait on code that may not have loaded.
       if (pianoFailed.current) {
         if (pianoRoute({ provider: null, promised: local, failed: true }) === 'detector') return null;
       } else {
         const { PIANO_SAMPLE_RATE, pianoNotes, pianoProvider } = await import('./piano.js');
         const provider = await pianoProvider();
-        // This answer is the newest: the notice follows it, and an older one still on its way is dropped.
-        asked.current++;
         const route = pianoRoute({ provider, promised: local });
         if (route === 'detector') { setLocal(false); return null; }
         if (route === 'model') {
