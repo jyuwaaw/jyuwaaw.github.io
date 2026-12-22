@@ -2,6 +2,12 @@
 import { site } from '../data/site';
 import ThemeMenu from './ThemeMenu.astro';
 
+// The page's other edition, when it has one. The switch is here and nowhere else, so it is in
+// the same place on every page that has two languages, and absent on a page that has one.
+interface Props { lang?: string; alternates?: { lang: string; href: string }[] }
+const { lang = 'en', alternates = [] } = Astro.props;
+const editions = ['en', 'zh'].flatMap(code => alternates.filter(edition => edition.lang.startsWith(code)).slice(0, 1));
+
 // Garage lives under Photos; contact lives on About.
 const path = Astro.url.pathname;
 const nav = [
@@ -13,7 +19,7 @@ const nav = [
   { label: 'About', href: '/about/', match: ['/about/'] },
 ];
 ---
-<header class="site-header">
+<header class="site-header" lang="en">
   <div class="wrap">
     <nav class="site-nav" aria-label="Main navigation">
       <a class="brand" href="/" aria-label={`${site.name} — home`}>
@@ -24,6 +30,14 @@ const nav = [
           <a href={item.href} aria-current={item.match.some((m) => path.startsWith(m)) ? 'page' : undefined}>{item.label}</a>
         ))}
       </div>
+      {editions.length === 2 && (
+        <div class="lang-switch" role="group" aria-label="Language">
+          {editions.map((edition) => (
+            <a href={edition.href} hreflang={edition.lang} lang={edition.lang}
+              aria-current={lang.slice(0, 2) === edition.lang.slice(0, 2) ? 'true' : undefined}>{edition.lang.startsWith('zh') ? '中文' : 'EN'}</a>
+          ))}
+        </div>
+      )}
       <ThemeMenu />
     </nav>
   </div>

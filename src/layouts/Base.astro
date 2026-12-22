@@ -62,7 +62,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
   </head>
   <body>
     {proof && <TypeProof />}
-    <Header />
+    <Header lang={lang} alternates={alternates} />
     <main><slot /></main>
     <Footer />
   </body>

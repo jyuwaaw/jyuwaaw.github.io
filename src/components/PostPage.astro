@@ -24,15 +24,6 @@ const date = fmtDate(data.date);
       <dl>
         <div><dt>Published</dt><dd><time datetime={date}>{date}</time></dd></div>
         <div><dt>Filed under</dt><dd>{CATEGORY_LABELS[data.category]}</dd></div>
-        {other && (
-          <div>
-            <dt>Language</dt>
-            <dd class="lang-switch">
-              <a href={zh ? postUrl(other) : postUrl(post)} aria-current={zh ? undefined : 'true'} hreflang="en">EN</a>
-              <a href={zh ? postUrl(post) : postUrl(other)} aria-current={zh ? 'true' : undefined} hreflang="zh-Hans" lang="zh-Hans">中文</a>
-            </dd>
-          </div>
-        )}
       </dl>
       {toc.length > 1 && (
         <nav class="toc" aria-label="On this page">

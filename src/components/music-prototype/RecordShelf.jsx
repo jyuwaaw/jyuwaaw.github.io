@@ -210,9 +210,6 @@ export default function RecordShelf({ catalogue, showSwitcher = true, likesEndpo
     <div className="rs-room-wrap">
       <header className="rs-room-heading">
         <div>
-          {editions && <nav className="rs-editions" aria-label={language === 'en' ? 'Playlist language' : '歌单语言'}>
-            {editions.map(edition => <a key={edition.lang} href={edition.href} hrefLang={edition.lang} lang={edition.lang} aria-current={edition.lang.startsWith(language) ? 'page' : undefined}>{edition.lang === 'en' ? 'English' : '中文'}</a>)}
-          </nav>}
           <h1>{editions ? copy.title : current.title}</h1>
           <p className="rs-intro">{copy.intro}</p>
         </div>

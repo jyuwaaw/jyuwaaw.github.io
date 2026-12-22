@@ -25,7 +25,7 @@ const key = answer.key.tonic.replace('b', '♭').replace('#', '♯') + (answer.k
     {ghosts.map(n => <rect class="ghost" {...bar(n)} />)}
     {notes.map(n => <rect class={n.source} {...bar(n)} />)}
   </svg>
-  <p class="quote" lang="zh-CN">{answer.summary}</p>
+  <p class="quote" lang="zh-Hans">{answer.summary}</p>
 </div>
 <style>
   .transcribe-preview{ background:var(--surface-2); color:var(--text); padding:clamp(19px,3vw,40px); }

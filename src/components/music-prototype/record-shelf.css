@@ -16,9 +16,6 @@
 }
 .rs-room-wrap { max-width: var(--maxw); margin: auto; padding: 0 var(--pad); }
 .rs-room-heading { display:flex; align-items:center; justify-content:space-between; gap:28px; margin-bottom:30px; }
-.rs-editions { display:flex; align-items:center; gap:14px; margin-bottom:15px; font-size:14px; color:var(--room-muted); }
-.rs-editions a { padding-block:3px; }
-.rs-editions a[aria-current],.rs-editions a:hover { color:var(--room-ink); text-decoration:underline; text-underline-offset:4px; }
 .rs-room-heading h1 { font:400 clamp(52px,6.5vw,90px)/1.04 var(--display); letter-spacing:-.05em; }
 .rs-room-heading h1:lang(zh) { letter-spacing:0; }
 .rs-intro { margin-top:14px; font-size:17px; line-height:1.55; color:var(--room-muted); }
