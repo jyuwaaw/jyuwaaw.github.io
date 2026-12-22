@@ -233,24 +233,26 @@ export default function Transcriber({ statsId }) {
   useEffect(() => {
     if (instrument !== 'piano' || pianoFailed.current) { setLocal(false); return; }
     let current = true;
-    import('./piano.js').then(piano => piano.pianoProvider()).then(provider => { if (current) setLocal(Boolean(provider)); }, () => {});
+    // The answer can come after a click has run the model and seen it fail: it does not put the notice back.
+    import('./piano.js').then(async piano => ({ piano, provider: await piano.pianoProvider() }))
+      .then(({ piano, provider }) => { if (current) setLocal(piano.pianoStaysHere({ provider, failed: pianoFailed.current })); }, () => {});
     return () => { current = false; };
   }, [instrument]);
 
   // A piano's notes and pedal from the piano model, or null where this browser
   // does not get it. Where it should have run and did not, nothing is sent
   // anywhere in its place: the page was saying that nothing would be, so it
-  // says what happened and leaves the other way to a second click. That holds
-  // too when the browser had the model as the page said so and has lost it by
-  // the click: `local` is what the visitor was reading when they clicked.
+  // says what happened and leaves the other way to a second click. `local` is
+  // what the visitor was reading when they clicked, and pianoRoute holds to it
+  // whatever the browser answers now and whatever happened before.
   async function pianoModel() {
-    if (pianoFailed.current) return null;
     let found = null;
     try {
       setStep('look');
       const { PIANO_SAMPLE_RATE, pianoNotes, pianoProvider, pianoRoute } = await import('./piano.js');
-      const provider = await pianoProvider();
-      const route = pianoRoute({ provider, promised: local });
+      const failed = pianoFailed.current;
+      const provider = failed ? null : await pianoProvider();
+      const route = pianoRoute({ provider, promised: local, failed });
       if (route === 'detector') return null;
       if (route === 'model') {
         setStep('download');
