@@ -4,6 +4,7 @@ import {
 } from '@/lib/transcribe.mjs';
 import { ACCEPT, kindOf, takeAdvice, takeGain } from '@/lib/transcribe-input.mjs';
 import { LIBRARY_PATH } from '@/lib/transcribe-library.mjs';
+import { pianoRoute, pianoStaysHere } from '@/lib/transcribe-piano-route.mjs';
 import { audioContext, decode, decodeFile, monoWindow, peaks, play, wavDataUrl } from './audio.js';
 import About from './About.jsx';
 import Recorder from './Recorder.jsx';
@@ -118,6 +119,7 @@ export default function Transcriber({ statsId }) {
   const sent = useRef(null);                      // the last upload, kept for a deep run
   const heard = useRef(null);                     // what the piano model found, kept for the model that names tempo, meter and key
   const pianoFailed = useRef(false);              // the piano model did not run here, so it is not tried again
+  const asked = useRef(0);                        // bumps with each question whether the piano model can run here; the newest answer counts
   const job = useRef('');                         // the model run being waited for
   const exampleAudio = useRef(null);
   const playing = useRef(null);
@@ -233,9 +235,12 @@ export default function Transcriber({ statsId }) {
   useEffect(() => {
     if (instrument !== 'piano' || pianoFailed.current) { setLocal(false); return; }
     let current = true;
-    // The answer can come after a click has run the model and seen it fail: it does not put the notice back.
-    import('./piano.js').then(async piano => ({ piano, provider: await piano.pianoProvider() }))
-      .then(({ piano, provider }) => { if (current) setLocal(piano.pianoStaysHere({ provider, failed: pianoFailed.current })); }, () => {});
+    const mine = ++asked.current;
+    // The answer can come late. It does not put the notice back after a click has run the model and
+    // seen it fail, and it gives way to the answer a click has had since.
+    import('./piano.js').then(piano => piano.pianoProvider()).then(provider => {
+      if (current && asked.current === mine) setLocal(pianoStaysHere({ provider, failed: pianoFailed.current }));
+    }, () => {});
     return () => { current = false; };
   }, [instrument]);
 
@@ -249,15 +254,22 @@ export default function Transcriber({ statsId }) {
     let found = null;
     try {
       setStep('look');
-      const { PIANO_SAMPLE_RATE, pianoNotes, pianoProvider, pianoRoute } = await import('./piano.js');
-      const failed = pianoFailed.current;
-      const provider = failed ? null : await pianoProvider();
-      const route = pianoRoute({ provider, promised: local, failed });
-      if (route === 'detector') return null;
-      if (route === 'model') {
-        setStep('download');
-        found = await pianoNotes(await monoWindow(track.buffer, start, length, PIANO_SAMPLE_RATE), length, provider,
-          (stage, done) => { setStep(stage); setProgress(done); });
+      // After a failure the model is not asked for again, so the other way does not wait on code that may not have loaded.
+      if (pianoFailed.current) {
+        if (pianoRoute({ provider: null, promised: local, failed: true }) === 'detector') return null;
+      } else {
+        const { PIANO_SAMPLE_RATE, pianoNotes, pianoProvider } = await import('./piano.js');
+        const provider = await pianoProvider();
+        // This answer is the newest: the notice follows it, and an older one still on its way is dropped.
+        asked.current++;
+        const route = pianoRoute({ provider, promised: local });
+        if (route === 'detector') { setLocal(false); return null; }
+        if (route === 'model') {
+          setLocal(true);
+          setStep('download');
+          found = await pianoNotes(await monoWindow(track.buffer, start, length, PIANO_SAMPLE_RATE), length, provider,
+            (stage, done) => { setStep(stage); setProgress(done); });
+        }
       }
     } catch (error) {
       console.warn('The piano model did not run.', error);

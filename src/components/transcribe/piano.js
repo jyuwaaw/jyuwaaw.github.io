@@ -1,9 +1,9 @@
 // The piano model, from the page's side: whether this browser gets it, and
 // one call that turns a window of a recording into notes and pedal. Imported
 // only when a piano is transcribed.
-import { PIANO_SAMPLE_RATE, pianoModelChecked, pianoModelFits, pianoRoute, pianoRows, pianoStaysHere } from '@/lib/transcribe-piano.mjs';
+import { PIANO_SAMPLE_RATE, pianoModelChecked, pianoModelFits, pianoRows } from '@/lib/transcribe-piano.mjs';
 
-export { PIANO_SAMPLE_RATE, pianoRoute, pianoStaysHere };
+export { PIANO_SAMPLE_RATE };
 
 // How the model will run here: 'webgpu', or null when the page should use its
 // small detector instead. `?piano=` is for testing: `off` never runs it, `on`
