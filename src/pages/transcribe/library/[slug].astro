@@ -1,0 +1,13 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Piece from '../../../components/transcribe/Piece.jsx';
+import { pieces } from '@/lib/transcribe-library.mjs';
+
+export function getStaticPaths() {
+  return pieces.map(piece => ({ params: { slug: piece.slug }, props: { piece } }));
+}
+const { piece } = Astro.props;
+---
+<Base title={`${piece.title} · 谱子库 · 听音扒谱`} description={`${piece.title}：用听音扒谱从录音里扒出来的${piece.part ? '一段' : '整首'}谱子，可以看卷帘、五线谱${piece.instrument === 'guitar' ? '、六线谱' : ''}，也可以试听。`}>
+  <Piece client:load piece={piece} />
+</Base>

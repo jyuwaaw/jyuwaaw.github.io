@@ -1,0 +1,10 @@
+# For tk.py, export.py, export_front_tables.py, half.py and run_ort.py (Python 3.11).
+# The versions the files in public/models/transkun/ were made and checked with.
+transkun==2.0.1
+torch==2.15.0
+onnx==1.23.2
+onnxscript==0.7.2
+onnxruntime==1.32.0
+numpy
+pydub
+soxr

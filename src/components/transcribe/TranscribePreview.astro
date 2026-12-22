@@ -1,0 +1,39 @@
+---
+// A still of the example transcription, for the toy's card.
+import { applyCorrections } from '@/lib/transcribe.mjs';
+import { example } from './example.js';
+
+const { rows, answer, seconds } = example;
+const notes = applyCorrections(rows, answer);
+const ghosts = answer.remove.map((i: number) => ({ onset: rows[i][0], offset: rows[i][1], pitch: rows[i][2] }));
+const pitches = [...notes, ...ghosts].map(n => n.pitch);
+const high = Math.max(...pitches) + 1;
+const low = Math.min(...pitches) - 1;
+const ROW = 4;
+const height = (high - low + 1) * ROW;
+const bar = (n: { onset: number; offset: number; pitch: number }) => ({
+  x: n.onset * 10, y: (high - n.pitch) * ROW + 0.4, height: ROW - 0.8, width: Math.max(1.2, (Math.min(n.offset, seconds) - n.onset) * 10 - 0.4),
+});
+const key = answer.key.tonic.replace('b', '♭').replace('#', '♯') + (answer.key.minor ? ' minor' : ' major');
+---
+<div class="transcribe-preview" aria-hidden="true">
+  <div class="input-strip">
+    <span class="caption">Sample: {Math.round(seconds)} seconds of solo guitar</span>
+    <span class="caption">{notes.length} notes · ♩ = {answer.tempo} · {key}</span>
+  </div>
+  <svg viewBox={`0 0 ${seconds * 10} ${height}`} preserveAspectRatio="none">
+    {ghosts.map(n => <rect class="ghost" {...bar(n)} />)}
+    {notes.map(n => <rect class={n.source} {...bar(n)} />)}
+  </svg>
+  <p class="quote" lang="zh-CN">{answer.summary}</p>
+</div>
+<style>
+  .transcribe-preview{ background:var(--surface-2); color:var(--text); padding:clamp(19px,3vw,40px); }
+  .caption{ color:var(--muted); font:400 12px/1.4 var(--sans); }
+  .input-strip{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 16px; padding-bottom:16px; border-bottom:1px solid var(--border-2); }
+  svg{ display:block; width:100%; height:clamp(120px,15vw,190px); margin-top:18px; }
+  rect{ fill:var(--accent); }
+  .repitched,.added{ fill:var(--workshop-red); }
+  .ghost{ fill:none; stroke:var(--faint); stroke-width:1; stroke-dasharray:2.5 2; vector-effect:non-scaling-stroke; }
+  .quote{ margin-top:16px; font-size:14px; line-height:1.6; color:var(--body-text); }
+</style>

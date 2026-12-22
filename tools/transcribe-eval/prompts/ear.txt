@@ -1,0 +1,13 @@
+The file ./clip.wav in the working directory is a recording of a solo {instrument}, at most 30 seconds long. Transcribe it into notes BY EAR, using your native audio input.
+
+Rules
+- Listen to the audio yourself. You may listen as many times as you like, and you may cut the file into shorter slices or slow it down (for example with ffmpeg) to listen more closely.
+- Do NOT run signal-processing, FFT, spectrogram, pitch-detection, onset-detection or machine-learning code on the audio, and do not look at spectrogram or waveform images. Code is only for feeding audio to yourself and for writing the output file. This run measures what you can hear.
+- Work only with files in the working directory. No network.
+
+Output
+- Write ./notes.json: a JSON array with one object per note you hear,
+  {"onset": <seconds from the start of clip.wav>, "offset": <seconds>, "pitch": <MIDI note number, 60 = middle C>}.
+- A chord is several objects with the same onset. Include every note, also inner voices and bass.
+- Give your best estimate of the absolute pitch of every note. Do not refuse, and do not leave notes out because you are unsure.
+- Then reply with a short summary: how you worked, how many times you listened, and how confident you are in pitch and in timing.

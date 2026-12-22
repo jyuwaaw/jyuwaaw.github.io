@@ -13,6 +13,8 @@ export default defineConfig({
   // development ALLOWED_ORIGINS keeps matching.
   server: { port: 3000 },
   integrations: [react(), coverManager(), sitemap({ filter: page => !new URL(page).pathname.startsWith('/music-prototype/') })],
+  // The transcribe page's piano model runs in a worker that loads its runtime with import().
+  vite: { worker: { format: 'es' } },
   // /writing/ used to be a second index over the same posts.
   redirects: { '/writing': '/blog/' },
   markdown: {
