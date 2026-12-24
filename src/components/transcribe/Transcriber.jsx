@@ -27,11 +27,14 @@ const api = reviewUrl ? reviewUrl.replace(/\/review\/?$/, '') + '/transcribe' : 
 
 // Whole songs. Transcribing one is for those who opened a link with a key in it (/transcribe/?k=<key>): a run
 // costs dollars, so the page does not offer it to everybody. The key is then kept in the browser. The songs a visitor has had transcribed are
-// kept in their browser. Examples made offline sit in a folder git ignores, for the dev server only.
+// kept in their browser. The songs already transcribed are shown to everybody (SONGS below).
 // A link cannot be pasted: a page may not fetch another site's video, so the way in is a screen recording.
 const ONLINE = '曲子在 YouTube 或 B 站上？用手机或平板边播放边录屏，把带声音的录屏放进来就行。';
-const SONGS = '/transcribe/songs.local/';
-const DEMOS = import.meta.env.DEV;
+// Whole songs that are shown to everybody: the notes, chords and sections, never the recording.
+const SONGS = '/transcribe/songs/';
+// The dev server also has the same songs with their recordings, in a folder that is never committed.
+const LOCAL_SONGS = import.meta.env.DEV ? '/transcribe/songs.local/' : '';
+const SONG_NAME = /^[a-z0-9-]+$/;
 const SONG_WAIT = 60 * 60000;   // how long a run is waited for in one sitting, from its start
 const SONG_KEPT = 30 * 86400000;   // how long OpenAI keeps a stored run: until then a visit asks for it again
 const KEY_KEPT = 'note-for-note-song-key';   // where this browser keeps the key a link brought
@@ -146,6 +149,8 @@ export default function Transcriber({ statsId }) {
   const [demos, setDemos] = useState(null);       // the examples there are to open; [] when this machine has none
   const [song, setSong] = useState(null);         // the whole song on show
   const [songKey, setSongKey] = useState('');     // the key the link carried
+  const [listFailed, setListFailed] = useState(false);   // the list of songs could not be fetched
+  const [listAsked, setListAsked] = useState(0);          // counts the asking again
   const [songOpen, setSongOpen] = useState(false); // the Worker took that key: whole songs can be started here
   const [mine, setMine] = useState([]);           // the songs this browser has had transcribed
   const shownAudio = useRef('');                  // the blob address of the recording on show, to let it go
@@ -163,6 +168,7 @@ export default function Transcriber({ statsId }) {
   const piece = useRef(null);                     // the whole piano piece on show, as the piano model found it
   const pieceRun = useRef(null);                  // what stops the piano model while it hears a whole piece
   const [pieceRunning, setPieceRunning] = useState(false);
+  const opening = useRef(0);                      // counts the songs asked for, so that the last one asked for is the one shown
   const shelf = useRef(null);                     // where results appear, to scroll a song into view
   const length = track ? Math.min(MAX_SECONDS, track.buffer.duration - start) : 0;
   const working = busy !== '';
@@ -189,15 +195,19 @@ export default function Transcriber({ statsId }) {
   }, [result, track]);
   // A short result takes the place of a whole piano piece that was on show: both live under the piano.
   function show(next) { stop(); setResult(next); setSong(now => now?.own && now.kind === 'piano' ? null : now); }
-  // The dev server's list of example songs is asked for the first time that choice is made.
+  // The list of songs already transcribed is asked for the first time that choice is made. On the dev
+  // server a song that is also there with its recording is listed once, as that one.
   useEffect(() => {
     if (instrument !== 'song' || demos) return;
-    if (!DEMOS) { setDemos([]); return; }
     let current = true;
-    fetch(SONGS + 'index.json').then(response => response.ok ? response.json() : []).catch(() => [])
-      .then(list => { if (current) setDemos(Array.isArray(list) ? list : []); });
+    const list = base => fetch(base + 'index.json').then(response => { if (!response.ok) throw new Error('no list'); return response.json(); })
+      .then(found => (Array.isArray(found) ? found : []));
+    // The dev server's own folder may well not be there; the published list has to be.
+    Promise.all([LOCAL_SONGS ? list(LOCAL_SONGS).catch(() => []) : [], list(SONGS)]).then(([local, shown]) => {
+      if (current) { setDemos([...local, ...shown.filter(d => !local.some(l => l.key === d.key))]); setListFailed(false); }
+    }, () => { if (current) setListFailed(true); });
     return () => { current = false; };
-  }, [instrument, demos]);
+  }, [instrument, demos, listAsked]);
   // A link can open a song directly: /transcribe/?song=<key>, or ?song alone for the list.
   // And a link with a key opens whole songs: the Worker says whether the key is one of its own. The key
   // leaves the address at once and is kept in this browser, so that an address copied to show somebody
@@ -207,12 +217,12 @@ export default function Transcriber({ statsId }) {
     const key = given || keptKey();
     if (given) { const url = new URL(window.location.href); url.searchParams.delete('k'); window.history.replaceState(null, '', url); }
     // Songs kept here stay reachable with no key at all: a key that was withdrawn does not lock them away.
-    if (!key && !songsHere() && !(DEMOS && wanted !== null)) return;
+    if (!key && !songsHere() && wanted === null) return;
     // The link, or the address of a song, opens the songs; a key from an earlier visit only offers them.
     // A song kept here says itself where it belongs (openSong): a piano piece under the piano.
     if (given || (wanted !== null && !wanted.startsWith('my-'))) setInstrument('song');
     listSongs().then(setMine, () => {});
-    if (wanted && (DEMOS || wanted.startsWith('my-'))) openSong(wanted);
+    if (wanted) openSong(wanted);
     // A run that was being waited for when the page was closed is asked after again, however long ago that
     // was: it is kept at OpenAI until it is collected, and collecting it needs no key. Only one older than
     // OpenAI keeps it is let go.
@@ -258,18 +268,29 @@ export default function Transcriber({ statsId }) {
   async function openSong(key) {
     if (song?.key === key) { toResult(); return; }   // already open: only bring it into view
     stop(); setError('');
+    const mine = ++opening.current;   // a song asked for after this one takes its place
     try {
       if (key.startsWith('my-')) {
         const kept = await loadSong(key);
+        if (opening.current !== mine) return;
         if (!kept) throw new Error('gone');
         setInstrument(kept.data.kind === 'piano' ? 'piano' : 'song');
         showSong(kept.data, kept.audio);
       } else {
-        setSong(await (await fetch(SONGS + key + '.json')).json());
+        if (!SONG_NAME.test(key)) throw new Error('no such song');
+        // On the dev server the copy with the recording comes first.
+        let found = null;
+        for (const base of [LOCAL_SONGS, SONGS].filter(Boolean)) {
+          const response = await fetch(base + key + '.json').catch(() => null);
+          if (response?.ok) { found = { ...await response.json(), base }; break; }
+        }
+        if (opening.current !== mine) return;
+        if (!found) throw new Error('no such song');
+        setSong(found);
         toResult();
       }
     }
-    catch { setError(key.startsWith('my-') ? '这首已经不在这个浏览器里了。' : '这首没加载出来，再点一次试试。'); }
+    catch { if (opening.current === mine) setError(key.startsWith('my-') ? '这首已经不在这个浏览器里了。' : '这首没加载出来，再点一次试试。'); }
   }
   // The corrections a visitor made by hand to a song kept here.
   function dropEdits(key) {
@@ -322,10 +343,12 @@ export default function Transcriber({ statsId }) {
 
   useEffect(() => {
     const isFiles = event => Array.from(event.dataTransfer?.types || []).includes('Files');
+    // Among the songs, a recording has somewhere to go only where a song can be started.
+    const takes = panel === 'tool' && (instrument !== 'song' || songOpen);
     function over(event) {
       if (!isFiles(event)) return;
       event.preventDefault();
-      const accepts = panel === 'tool' && !working;
+      const accepts = takes && !working;
       event.dataTransfer.dropEffect = accepts ? 'copy' : 'none';
       setDragging(accepts);
     }
@@ -334,7 +357,7 @@ export default function Transcriber({ statsId }) {
       setDragging(false);
       if (!isFiles(event)) return;
       event.preventDefault();
-      if (panel === 'tool') choose(Array.from(event.dataTransfer.files));
+      if (takes) choose(Array.from(event.dataTransfer.files));
     }
     window.addEventListener('dragover', over);
     window.addEventListener('dragleave', leave);
@@ -344,7 +367,7 @@ export default function Transcriber({ statsId }) {
       window.removeEventListener('dragleave', leave);
       window.removeEventListener('drop', drop);
     };
-  }, [choose, panel, working]);
+  }, [choose, panel, working, instrument, songOpen]);
 
   // Seconds spent waiting on the model, shown next to how long it usually takes.
   useEffect(() => {
@@ -725,7 +748,8 @@ export default function Transcriber({ statsId }) {
                   <span>{d.title}</span><small>{d.sub} · {clock(d.seconds)}</small></button></li>)}
             </ul>
           </div>}
-          {!songOpen && !sungMine.length && !demos?.length && <p className={styles.hint}>{demos ? '这里还没有扒好的歌。' : '正在取列表…'}</p>}
+          {listFailed ? <p className={styles.hint}>扒好的歌的列表没取到。<button type="button" className={look.again} onClick={() => { setListFailed(false); setListAsked(n => n + 1); }}>再试一次</button></p>
+            : !songOpen && !sungMine.length && !demos?.length && <p className={styles.hint}>{demos ? '这里还没有扒好的歌。' : '正在取列表…'}</p>}
         </div>
         : !track ? <div className={styles.pick}>
           <button type="button" className={styles.drop} disabled={working} onClick={() => input.current.click()}>
@@ -776,11 +800,11 @@ export default function Transcriber({ statsId }) {
           <div className={styles.modes} role="group" aria-label="乐器">
             {instruments.map(i => <button key={i.key} type="button" disabled={working} aria-pressed={instrument === i.key}
               onClick={() => setInstrument(i.key)}>{i.label}</button>)}
-            {(DEMOS || songKey || sungMine.length > 0) && <button type="button" disabled={working} aria-pressed={whole} onClick={() => { stop(); setInstrument('song'); }}>一首歌</button>}
+            <button type="button" disabled={working} aria-pressed={whole} onClick={() => { stop(); setInstrument('song'); }}>一首歌</button>
           </div>
           <p className={styles.hint}>{whole
             ? (songOpen ? '有人唱、有伴奏的整首歌：扒出唱的旋律、每小节的和弦和段落。点「开始扒整首」后，整首录音会发给 OpenAI 的模型，要等 5–20 分钟：页面可以放着不管，关掉再打开也会接着等。扒好的谱子和录音只存在这个浏览器里。每天名额很少。'
-              : '有人唱、有伴奏的整首歌：唱的旋律、每小节的和弦和段落。一首要跑 5–20 分钟，只对拿到专门链接的人开放。')
+              : '有人唱、有伴奏的整首歌：唱的旋律、每小节的和弦和段落。「扒好的歌」里是已经扒好的几首，点开就能看谱、试听。扒自己的歌一首要跑 5–20 分钟，暂时只对拿到专门链接的人开放。')
             : instrument === 'piano' && local
             ? `钢琴的音符和踏板直接在你的浏览器里扒，不上传录音，也不限次数，整首也行（最长 ${PIECE_MAX_SECONDS / 60} 分钟）。扒完后如果想自动识别速度和调，或者精扒，那时才会把一段录音发给 OpenAI。`
             : '音符先在你的浏览器里识别，不上传。点「开始扒谱」后，选中的这段录音和识别到的音符会发给 OpenAI 的模型校对。'}</p>
@@ -814,7 +838,7 @@ export default function Transcriber({ statsId }) {
               <p>音符和踏板已经扒好，试听和 MIDI 现在就能用。五线谱暂时按速度 100、4/4 拍、C 调排，小节线和升降号对不上。点「自动识别」，GPT-6.3 Astra 会听开头的 {MAX_SECONDS} 秒（大约 20 秒）：那 {MAX_SECONDS} 秒录音会发给 OpenAI，每人每天次数有限。识别后谱子会重新排，之前手改的音符不保留。</p></div>
             <button type="button" disabled={working} onClick={namePiece}>{busy === 'correcting' ? '识别中…' : '自动识别'}</button>
           </div>}
-          <Suspense fallback={<p className={styles.empty}>正在打开谱子…</p>}><SongView key={onShow.key} data={onShow} base={SONGS} /></Suspense>
+          <Suspense fallback={<p className={styles.empty}>正在打开谱子…</p>}><SongView key={onShow.key} data={onShow} base={onShow.base || SONGS} /></Suspense>
         </>
           : <p className={styles.empty}>{songOpen ? '放一首歌，点「开始扒整首」。扒好的和弦谱、简谱和五线谱会出现在这里。' : '在上面点一首扒好的歌，它的和弦谱、简谱和五线谱会出现在这里。'}</p>)
           : !result ? <p className={styles.empty}>选好乐器，点「开始扒谱」。扒出来的音会出现在这里。</p>
