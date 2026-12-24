@@ -13,6 +13,17 @@ export function audioContext() {
   return context;
 }
 
+// On an iPhone or iPad the page's own sound counts as an effect, like a key click: the ring/silent switch
+// mutes it, in every browser there, since they all run Safari's engine. A recording in an <audio> element
+// is not muted, which is why a song with its recording could be heard and its notes alone could not.
+// Telling the browser that the page plays music lifts that (navigator.audioSession, Safari 16.4 and later;
+// other browsers have nothing to be told). While the microphone is open the browser chooses for itself,
+// as it always did, so that a take is not cut off.
+let listening = false;
+const session = type => { try { if (navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type; } catch { /* the browser decides */ } };
+export function musicPlays() { if (!listening) session('playback'); }
+export function microphone(open) { listening = open; if (open) session('auto'); }
+
 const UNREADABLE = '这个文件读不出声音，换成 MP3、M4A 或 WAV 试试。';
 // A screen recording made with the sound off looks like any other video.
 const NO_SOUND = '这个视频里没读到声音。可能录的时候没录上声音，或者是浏览器不认识的格式：换成 MP4，或者只导出声音再试。';
@@ -201,6 +212,7 @@ function sampled(voice, note, at, end, since) {
 // recorded instrument loaded by voices.js. Returns the playhead reader and a
 // stop function.
 export function play({ buffer, start, seconds, notes, mix, voice = 'tone', from = 0, onEnd }) {
+  musicPlays();
   const ctx = audioContext();
   ctx.resume();
   const sounding = mix === 'original' ? [] : notes.filter(note => note.offset > from && note.onset < seconds);

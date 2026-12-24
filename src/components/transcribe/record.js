@@ -1,7 +1,7 @@
 // A take from the microphone, kept as plain samples: no codec in between, and
 // at the rate the page's audio already runs at.
 import { MAX_RECORD_SECONDS, joinBlocks } from '@/lib/transcribe-input.mjs';
-import { audioContext } from './audio.js';
+import { audioContext, microphone } from './audio.js';
 
 // The part that runs on the audio thread (public/transcribe/take.js).
 const WORKLET = '/transcribe/take.js';
@@ -25,14 +25,16 @@ export async function record({ onProgress, onFull, signal }) {
   const ctx = audioContext();
   if (!navigator.mediaDevices?.getUserMedia || !ctx.audioWorklet) throw new Error('这个浏览器不能直接录音，请改成选文件。');
   let stream;
+  microphone(true);
   try {
     // What a browser does to a call by default is made for speech: it takes a
     // held note for noise and rides the volume. All of it is asked off.
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   } catch (error) {
+    microphone(false);
     throw new Error(REASONS[error.name] || '麦克风打不开，请改成选文件。');
   }
-  const close = () => stream.getTracks().forEach(track => track.stop());
+  const close = () => { stream.getTracks().forEach(track => track.stop()); microphone(false); };
   const calledOff = () => Object.assign(new Error('录音取消了。'), { name: 'AbortError' });
   if (signal?.aborted) { close(); throw calledOff(); }
   // A download that hangs or an audio clock that will not start must not keep the microphone open.
