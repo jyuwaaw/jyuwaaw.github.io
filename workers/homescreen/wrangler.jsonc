@@ -39,11 +39,11 @@
     // run of several minutes; what one took and cost through the API is in tools/transcribe-eval/README.md.
     // "0" switches the route off, and so does having no key.
     // What a run can cost: its output is capped at 80,000 tokens ($3.20 at $40 a million); its input is
-    // not capped in dollars, only by 200 code steps. The one run measured, a song of 201 seconds, was about
-    // a dollar. So a day of three is a few dollars as measured, and has no hard ceiling: keep a budget
-    // alert on the OpenAI project.
+    // not capped in dollars, only by 200 code steps. As billed: $0.95 for a song of 3:21 and $1.28 for one of
+    // 4:48, about $0.27 a minute of music. So a day of ten is $10 to $13 as measured, and has no hard
+    // ceiling: keep a budget alert on the OpenAI project.
     "TRANSCRIBE_SONG_EFFORT": "medium",
-    "TRANSCRIBE_SONG_DAILY_LIMIT": "3",
+    "TRANSCRIBE_SONG_DAILY_LIMIT": "10",
     // A launch: more runs a day at first, back to the two counts above by itself.
     // TRANSCRIBE_LAUNCH is the first day (YYYY-MM-DD, a UTC day, which starts at 08:00 in Beijing);
     // empty means no launch. Each step is "<days from the launch>:<quick>/<deep>".
