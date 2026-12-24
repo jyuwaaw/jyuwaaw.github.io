@@ -103,7 +103,7 @@ function SongView({ data, base }) {
       <button type="button" data-el="save-midi">下载 MIDI</button>
       <button type="button" data-el="save-abc">下载 ABC 谱</button>
       <button type="button" data-el="save-notes">下载音符</button>
-      <span className={styles.credit}>{data.own ? (data.kept === false ? '这首还没存进这个浏览器，刷新后要重新取' : '这首谱子和录音只存在这个浏览器里') : '本地演示：原声文件只在这台电脑上，不会进网站'}</span>
+      <span className={styles.credit}>{data.own ? (data.kept === false ? '这首还没存进这个浏览器' : '这首谱子和录音只存在这个浏览器里') : '本地演示：原声文件只在这台电脑上，不会进网站'}</span>
     </div>
   </div>;
 }

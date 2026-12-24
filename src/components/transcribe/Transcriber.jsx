@@ -30,11 +30,17 @@ const api = reviewUrl ? reviewUrl.replace(/\/review\/?$/, '') + '/transcribe' : 
 const ONLINE = '曲子在 YouTube 或 B 站上？用手机或平板边播放边录屏，把带声音的录屏放进来就行。';
 const SONGS = '/transcribe/songs.local/';
 const DEMOS = import.meta.env.DEV;
-const SONG_WAIT = 60 * 60000;   // how long a run is waited for, from its start
+const SONG_WAIT = 60 * 60000;   // how long a run is waited for in one sitting, from its start
+const SONG_KEPT = 30 * 86400000;   // how long OpenAI keeps a stored run: until then a visit asks for it again
 const KEY_KEPT = 'note-for-note-song-key';   // where this browser keeps the key a link brought
 const keptKey = () => { try { return localStorage.getItem(KEY_KEPT) || ''; } catch { return ''; } };
 // The stored response of a run is deleted at OpenAI once nobody needs it. If this fails it expires by itself.
 const forget = id => call('/song/forget', { id }).catch(() => {});
+// The wait that is kept is one record: it is dropped only by the run it is for, never under a newer one.
+const dropWait = async id => { const kept = await loadSong(PENDING).catch(() => null); if (kept?.job?.id === id) await dropSong(PENDING).catch(() => {}); };
+const SONGS_HERE = 'note-for-note-songs';   // set once this browser has kept a song, so that a visit knows to look
+const songsHere = () => { try { return Boolean(localStorage.getItem(SONGS_HERE)); } catch { return false; } };
+const songName = run => 'my-' + run.started.toString(36);
 
 const STAGES = { draft: '本机草稿', quick: '模型校对过', deep: '精扒', piano: '钢琴模型' };
 const WAVE_BARS = 160;
@@ -191,26 +197,28 @@ export default function Transcriber({ statsId }) {
     const params = new URLSearchParams(window.location.search), wanted = params.get('song'), given = params.get('k') || '';
     const key = given || keptKey();
     if (given) { const url = new URL(window.location.href); url.searchParams.delete('k'); window.history.replaceState(null, '', url); }
-    if (!key && !(DEMOS && wanted !== null)) return;
+    // Songs kept here stay reachable with no key at all: a key that was withdrawn does not lock them away.
+    if (!key && !songsHere() && !(DEMOS && wanted !== null)) return;
     // The link, or the address of a song, opens the songs; a key from an earlier visit only offers them.
     if (given || wanted !== null) setInstrument('song');
     listSongs().then(setMine, () => {});
-    if (wanted) openSong(wanted);
+    if (wanted && (DEMOS || wanted.startsWith('my-'))) openSong(wanted);
     if (!key) return;
     setSongKey(key);
     if (!api) { if (given) setError('整首歌扒谱还没有接通。'); return; }
     call('/song/check', { key }).then(async () => {
       setSongOpen(true);
       try { localStorage.setItem(KEY_KEPT, key); } catch { /* the link still works each time it is opened */ }
-      // A run that was being waited for when the page was closed: pick the wait up again.
+      // A run that was being waited for when the page was closed is asked after again, however long ago that
+      // was: it is kept at OpenAI until it is collected. Only one older than OpenAI keeps it is let go.
       const pending = await loadSong(PENDING).catch(() => null);
-      if (pending?.job && Date.now() - pending.job.started < SONG_WAIT) { setInstrument('song'); resumeSong(pending); }
-      else if (pending) dropSong(PENDING).catch(() => {});
+      if (pending?.job && Date.now() - pending.job.started < SONG_KEPT) { setInstrument('song'); resumeSong(pending); }
+      else if (pending) { dropSong(PENDING).catch(() => {}); if (pending.job?.id) forget(pending.job.id); }
     }, err => {
       if (err.status === 403) {
         // Not a key, or not one any more.
         try { if (keptKey() === key) localStorage.removeItem(KEY_KEPT); } catch { /* nothing kept */ }
-        if (!given) { setSongKey(''); if (!DEMOS) setInstrument(now => now === 'song' ? 'guitar' : now); return; }
+        if (!given) { setSongKey(''); return; }
       }
       if (given) setError(err.status ? err.message : '连不上扒谱服务，整首歌现在扒不了。');
     });
@@ -252,7 +260,9 @@ export default function Transcriber({ statsId }) {
     await dropSong(key).catch(() => {});
     try { for (const name of Object.keys(localStorage)) if (name.startsWith('note-for-note-edit:' + key + ':')) localStorage.removeItem(name); } catch { /* nothing kept */ }
     if (song?.key === key) { stop(); setSong(null); }
-    setMine(await listSongs().catch(() => []));
+    const left = await listSongs().catch(() => []);
+    setMine(left);
+    if (!left.length) { try { localStorage.removeItem(SONGS_HERE); } catch { /* nothing kept */ } }
   }
 
   const choose = useCallback(async files => {
@@ -455,6 +465,9 @@ export default function Transcriber({ statsId }) {
   // A whole song: the recording goes up as it is, one run works on it for some minutes, and the
   // answer is kept in this browser with the recording. The run's id is kept too while it is waited for.
   const transcribeSong = () => work('uploading', async alive => {
+    // A song still owed comes first: a new upload would take the place of its wait, and its run would be lost.
+    const owed = await loadSong(PENDING).catch(() => null);
+    if (owed?.job) { await awaitSong(owed, alive); return; }
     const length = track.buffer.duration;
     if (length < SONG_MIN_SECONDS) throw new Error('这段不到半分钟，不像一整首歌。短的独奏请选上面的乐器来扒。');
     if (length > SONG_MAX_SECONDS) throw new Error(`这首有 ${clock(length)}，整首歌最长 ${SONG_MAX_SECONDS / 60} 分钟。`);
@@ -466,11 +479,13 @@ export default function Transcriber({ statsId }) {
     if (!response.ok) throw Object.assign(new Error(started.error || '扒谱暂时不可用，请稍后再试。'), { status: response.status });
     if (!alive()) { call('/cancel', { id: started.id }).catch(() => {}).then(() => forget(started.id)); return; }
     const pending = { key: PENDING, job: { id: started.id, seconds: samples.length / SONG_SAMPLE_RATE, title: track.name, started: Date.now() }, audio };
-    await saveSong(pending).catch(() => {});
-    await awaitSong(pending, alive);
+    // Where the browser keeps nothing (storage switched off), the wait lives only in this page.
+    const loose = await saveSong(pending).then(() => false, () => true);
+    if (loose) setError('这个浏览器不让网页存东西：这首歌扒完之前别关这一页，关了就取不回来了。');
+    await awaitSong({ ...pending, loose }, alive);
   });
   const resumeSong = pending => work('song', alive => awaitSong(pending, alive));
-  async function awaitSong({ job: run, audio }, alive) {
+  async function awaitSong({ job: run, audio, loose }, alive) {
     job.current = run.id; waitFrom.current = run.started; setBusy('song');
     let answer;
     try {
@@ -479,31 +494,49 @@ export default function Transcriber({ statsId }) {
       answer = await waitFor(run.id, 0, { every: 10000, limit: Math.max(60000, run.started + SONG_WAIT - Date.now()), alive, patient: true,
         ask: () => call('/song/result', { id: run.id, seconds: run.seconds }) });
     } catch (err) {
-      // An ending the Worker reported is final; a deadline passed is not, and a reload asks once more.
-      if (err.status && err.status !== 429 && err.status !== 503) { dropSong(PENDING).catch(() => {}); forget(run.id); }
+      // A deadline passed ends nothing: the wait stays kept, and the next visit or the next press asks again.
+      // An ending the Worker reported is final. One case of it is no ending at all: another tab of this browser
+      // collected the song and let the run go, and then the song is here.
+      if (err.status && err.status !== 429 && err.status !== 503) {
+        const here = await loadSong(songName(run)).catch(() => null);
+        await dropWait(run.id);
+        if (here?.data) {
+          if (!alive()) return;
+          job.current = '';
+          setMine(await listSongs().catch(() => []));
+          showSong(here.data, here.audio);
+          return;
+        }
+        forget(run.id);
+      }
       throw err;
     }
     if (!answer) return;
     job.current = '';
-    const key = 'my-' + run.started.toString(36);
+    const key = songName(run);
     const data = { ...answer.song, key, title: run.title, sub: answer.song.summary, own: true };
-    // The run is let go of only once the song is safe here. If the browser will not keep it (no room, or
-    // storage switched off), the run stays at OpenAI and the wait stays kept: a reload fetches the song again.
+    // The run is let go of only once the song is safe here. If the browser will not keep it (no room), the run
+    // stays at OpenAI and the wait stays kept: a reload fetches the song again.
     const kept = await saveSong({ key, title: run.title, saved: Date.now(), data, audio }).then(() => true, () => false);
     if (kept) {
-      await dropSong(PENDING).catch(() => {});
+      await dropWait(run.id);
       forget(run.id);
+      try { localStorage.setItem(SONGS_HERE, '1'); } catch { /* the key still leads back to them */ }
       setMine(await listSongs().catch(() => []));
-    } else setError('这首没能存进这个浏览器（空间不够，或者浏览器不让存）。现在可以看，也可以存成 PDF；刷新页面后会重新取一次结果。');
+    } else if (loose) {
+      // Nothing of it can be kept here and nothing could ask for it again: the run is let go.
+      forget(run.id);
+      setError('这首没能存进这个浏览器（浏览器不让存）。现在可以看，也可以存成 PDF；这一页关掉后就没有了。');
+    } else setError('这首没能存进这个浏览器（空间不够）。现在可以看，也可以存成 PDF；刷新页面后会重新取一次结果。');
     showSong({ ...data, kept }, audio);
   }
 
   // Giving up also stops the run on the server, so it stops costing.
   function cancel() {
     run.current++;
-    if (busy === 'song' || busy === 'uploading') dropSong(PENDING).catch(() => {});
     setBusy('');
     const id = job.current, wasSong = busy === 'song';
+    if (id && wasSong) dropWait(id);
     if (id) call('/cancel', { id }).catch(() => {}).then(() => { if (wasSong) forget(id); });
     job.current = '';
   }
@@ -639,7 +672,7 @@ export default function Transcriber({ statsId }) {
           <div className={styles.modes} role="group" aria-label="乐器">
             {instruments.map(i => <button key={i.key} type="button" disabled={working} aria-pressed={instrument === i.key}
               onClick={() => setInstrument(i.key)}>{i.label}</button>)}
-            {(DEMOS || songKey) && <button type="button" disabled={working} aria-pressed={whole} onClick={() => { stop(); setInstrument('song'); }}>一首歌</button>}
+            {(DEMOS || songKey || mine.length > 0) && <button type="button" disabled={working} aria-pressed={whole} onClick={() => { stop(); setInstrument('song'); }}>一首歌</button>}
           </div>
           <p className={styles.hint}>{whole
             ? (songOpen ? '有人唱、有伴奏的整首歌：扒出唱的旋律、每小节的和弦和段落。点「开始扒整首」后，整首录音会发给 OpenAI 的模型，要等 5–20 分钟：页面可以放着不管，关掉再打开也会接着等。扒好的谱子和录音只存在这个浏览器里。每天名额很少。'

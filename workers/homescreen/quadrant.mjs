@@ -69,9 +69,10 @@ export async function takeDailySlot(db, limit, now = new Date(), scope = '') {
   return row.calls <= limit;
 }
 
-// Gives one slot back: for a call that was counted and then never reached the model.
-export async function returnDailySlot(db, now = new Date(), scope = '') {
-  await db.prepare('UPDATE quadrant_daily SET calls = MAX(0, calls - 1) WHERE day = ?1').bind(scope + now.toISOString().slice(0, 10)).run();
+// Gives one slot back: for a call that was counted and then never reached the model. Refused calls raised the
+// count past the limit as well, so it is brought down to the limit first, or the slot would not come free.
+export async function returnDailySlot(db, limit, now = new Date(), scope = '') {
+  await db.prepare('UPDATE quadrant_daily SET calls = MAX(0, MIN(calls, ?2) - 1) WHERE day = ?1').bind(scope + now.toISOString().slice(0, 10), limit).run();
 }
 
 // Keep only what the page can draw: known indexes, in-range scores, one point per app, no built-in apps.

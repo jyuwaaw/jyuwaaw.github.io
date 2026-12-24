@@ -145,7 +145,7 @@ export default {
         if (!await takeDailySlot(env.QUADRANT_DB, limit, now, 'transcribe-song:')) return reply(429, { error: '今天整首歌的名额用完了，明天再来。' });
         const { status, result, error, unstarted } = await song.startSong(input, env);
         // Only when the recording never reached OpenAI: a start that timed out may have started a run.
-        if (unstarted) await returnDailySlot(env.QUADRANT_DB, now, 'transcribe-song:').catch(() => {});
+        if (unstarted) await returnDailySlot(env.QUADRANT_DB, limit, now, 'transcribe-song:').catch(() => {});
         return reply(status, result || { error });
       } catch {
         return reply(502, { error: '暂时扒不了，请稍后重试。' });
