@@ -616,7 +616,7 @@ export function mountSong(root, SONG, { abcjs, base, classes }) {
   const timer = setInterval(schedule, 100);
   function show() {
     const on = playing();
-    root.querySelectorAll('[data-mode]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); if (b.dataset.mode !== 'notes') b.disabled = !original; });
+    root.querySelectorAll('[data-mode]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); if (b.dataset.mode !== 'notes') { b.disabled = !original; b.title = original ? '' : '这首没有带原声录音，只能听扒出来的'; } });
     $('play').textContent = waiting ? '… 取消' : on ? '❚❚ 暂停' : '▶ 播放';
     // The voice is what the notes are played on: with only the recording playing there is nothing to choose.
     $('voice').disabled = mode === 'original'; $('voice').title = mode === 'original' ? '原声是录音本身，选「扒出来的」或「一起」才用得上音色' : '';
