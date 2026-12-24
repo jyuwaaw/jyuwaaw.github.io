@@ -105,10 +105,14 @@ export const songCall = (file, seconds, env) => ({
 export async function startSong({ blob, seconds }, env) {
   // Two hours: the run may take half an hour, and the file has to outlast it.
   const file = await uploadFile(blob, env, { keep: 7200, wait: 120000 }).catch(() => null);
-  if (!file) return { status: 503, error: '录音没有传上去，请稍后重试。' };
+  // Nothing was started, so the day's count gets this one back.
+  if (!file) return { status: 503, error: '录音没有传上去，请稍后重试。', unstarted: true };
   const response = await api('/responses', env, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: env.TRANSCRIBE_MODEL || 'gpt-6.3-astra', background: true, store: false, ...songCall(file, seconds, env) }),
+    // Stored, unlike a short recording's run: an unstored background response is deleted some ten minutes
+    // after it ends, and a song's visitor may come back for it much later. The page asks for it to be
+    // forgotten (forgetSong) once the song is safe in the browser.
+    body: JSON.stringify({ model: env.TRANSCRIBE_MODEL || 'gpt-6.3-astra', background: true, store: true, ...songCall(file, seconds, env) }),
   });
   if (!response.ok) {
     console.log('song start failed', response.status, (await response.text()).slice(0, 300));
@@ -116,6 +120,13 @@ export async function startSong({ blob, seconds }, env) {
   }
   const data = await response.json();
   return typeof data.id === 'string' ? { status: 202, result: { id: data.id } } : { status: 502, error: '没有排上队，请重试。' };
+}
+
+// Deletes a run's stored response at OpenAI. True also when it was already gone.
+export async function forgetSong(id, env) {
+  const response = await api('/responses/' + id, env, { method: 'DELETE' });
+  if (!response.ok && response.status !== 404) console.log('song forget failed', response.status);
+  return response.ok || response.status === 404;
 }
 
 export const songSeconds = seconds => typeof seconds === 'number' && seconds >= SONG_MIN_SECONDS && seconds <= SONG_MAX_SECONDS + 0.01;

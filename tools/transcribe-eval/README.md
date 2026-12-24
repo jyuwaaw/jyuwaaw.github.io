@@ -166,7 +166,9 @@ The route for the holders of a key (`workers/homescreen/song.mjs`) hands a whole
 - Against the Codex run: the same chord (root and major or minor) for all of the 195 seconds where both name one; 425 of its 455 sung notes have a note starting within 100 ms here, and 86% of the 455 have the same pitch. Both put the tempo at 118, the key at E minor and the first downbeat at 0.071 s, and cut the song into the same six sections in the same order, with boundaries up to two seconds apart.
 - The Codex run took 688 seconds for the same song. Two other songs of about five minutes took 17 and 23 minutes there and have not been run through the API.
 
-The page flow around it (the key, the upload, waiting through a reload, the song kept in the browser, giving up, the day's count) was run in Chrome on a production build against this Worker code with a pretend OpenAI behind it. Nothing has been run against the deployed Worker.
+The run is stored at OpenAI (`store: true`), unlike a short recording's: an unstored background response is deleted about ten minutes after it ends, and a visitor may come back for a song later than that. The page asks for it to be deleted once the song is saved in the browser.
+
+The page flow around it (the key, the upload, waiting through a reload and through a network that stays away, the song kept in the browser or refused by it, giving up, the day's count) was run in Chrome on a production build against this Worker code with a pretend OpenAI behind it.
 
 ## Reproducing
 

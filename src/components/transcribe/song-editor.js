@@ -843,6 +843,7 @@ export function mountSong(root, SONG, { abcjs, base, classes }) {
   }
   root.querySelectorAll('[data-keep]').forEach(b => listen(b, 'click', () => keep(b.dataset.keep)));
   listen($('save-midi'), 'click', () => download(`${SONG.key}-edited.mid`, toMidi(realNotes(), { tempo: sheet.tempo, instrument: 'piano' }), 'audio/midi'));
+  const keyed = target => Boolean(target.matches && target.matches('button:focus-visible, a:focus-visible, summary:focus-visible'));
   listen(window, 'keydown', event => {
     const target = event.target, inside = root.contains(target), field = target.matches && target.matches('input, textarea, select');
     // The rest of the page keeps its own keys: these are taken only here, or when nothing else has the focus.
@@ -851,7 +852,8 @@ export function mountSong(root, SONG, { abcjs, base, classes }) {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'y') { if (editing) { event.preventDefault(); redoOne(); } return; }
     if (event.metaKey || event.ctrlKey) return;
     const picked = editing && view !== 'chords' && selected !== null, gap = editing && view !== 'chords' && restPick;
-    if (event.key === ' ') { event.preventDefault(); toggle(); }
+    // Space plays and pauses, except on a control the keyboard itself moved to: there it presses that control.
+    if (event.key === ' ') { if (keyed(target)) return; event.preventDefault(); toggle(); }
     else if (event.key === 'Escape') { if (selected !== null || restPick) { selected = null; restPick = null; paint(); report(); } else if (editing) setEditing(false); }
     else if (picked && event.key === 'ArrowUp') { event.preventDefault(); nudge('pitch', event.shiftKey ? 12 : 1); }
     else if (picked && event.key === 'ArrowDown') { event.preventDefault(); nudge('pitch', event.shiftKey ? -12 : -1); }
@@ -863,7 +865,7 @@ export function mountSong(root, SONG, { abcjs, base, classes }) {
     else if (event.key.toLowerCase() === 'a' && !event.altKey && editing && view !== 'chords') addNote();
   });
   // A focused button would also take the space bar as a click when the key comes up.
-  listen(window, 'keyup', event => { if (event.key === ' ' && root.contains(event.target)) event.preventDefault(); });
+  listen(window, 'keyup', event => { if (event.key === ' ' && root.contains(event.target) && !keyed(event.target)) event.preventDefault(); });
   // What the browser checks read: the editor's state as it is. Nothing is changed through it.
   window.scoreDebug = () => ({ abc: currentAbc, selected, note: selected === null ? null : byId(selected), rest: restPick, notes: notes.length, changes: changes(), redo: redo.length, events: events.length, tokens: tokens.length, time: now(), playing: playing(), cursor: cursor && cursor.style.display !== 'none' ? Number(cursor.getAttribute('x1')) : null, picked: painted.length, mode, view, editing, bars: barCells.size, liveBar, voice: voiceId, sampled: Boolean(sampler), lines: paper.querySelectorAll('.abcjs-staff-wrapper').length, width: drawnWidth,
     sounds: sounding ? sounding.slice(0, 6).map(x => round3(x.on)) : null, numbers: symbols.length, numbersPicked: numberPainted.length, numbersText: symbols.slice(0, 400).map(s => (s.kind === 'dash' ? '-' : s.kind === 'dot' ? '.' : (s.tied ? '~' : '') + s.accidental + s.digit + (s.octave > 0 ? "'".repeat(s.octave) : ','.repeat(-s.octave)) + '_'.repeat(s.lines) + (s.dotted ? '.' : ''))).join(' ') });

@@ -23,14 +23,18 @@ const SongView = lazy(() => import('./SongView.jsx'));
 const reviewUrl = import.meta.env.PUBLIC_HOMESCREEN_API_URL;
 const api = reviewUrl ? reviewUrl.replace(/\/review\/?$/, '') + '/transcribe' : '';
 
-// Whole songs. Transcribing one is for the holders of a link with a key in it (/transcribe/?k=<key>): a run
-// costs dollars, so the page does not offer it to everybody. The songs a visitor has had transcribed are
+// Whole songs. Transcribing one is for those who opened a link with a key in it (/transcribe/?k=<key>): a run
+// costs dollars, so the page does not offer it to everybody. The key is then kept in the browser. The songs a visitor has had transcribed are
 // kept in their browser. Examples made offline sit in a folder git ignores, for the dev server only.
 // A link cannot be pasted: a page may not fetch another site's video, so the way in is a screen recording.
 const ONLINE = '曲子在 YouTube 或 B 站上？用手机或平板边播放边录屏，把带声音的录屏放进来就行。';
 const SONGS = '/transcribe/songs.local/';
 const DEMOS = import.meta.env.DEV;
 const SONG_WAIT = 60 * 60000;   // how long a run is waited for, from its start
+const KEY_KEPT = 'note-for-note-song-key';   // where this browser keeps the key a link brought
+const keptKey = () => { try { return localStorage.getItem(KEY_KEPT) || ''; } catch { return ''; } };
+// The stored response of a run is deleted at OpenAI once nobody needs it. If this fails it expires by itself.
+const forget = id => call('/song/forget', { id }).catch(() => {});
 
 const STAGES = { draft: '本机草稿', quick: '模型校对过', deep: '精扒', piano: '钢琴模型' };
 const WAVE_BARS = 160;
@@ -93,7 +97,7 @@ async function begin(body, alive) {
 // Asks until the answer is there, or gives null once the visitor has given up.
 // One missed poll is not a failed transcription, so rate limits and network
 // blips get a few more tries.
-async function waitFor(id, count, { every, limit, alive, ask = () => call('/result', { id, count }) }) {
+async function waitFor(id, count, { every, limit, alive, patient = false, ask = () => call('/result', { id, count }) }) {
   const deadline = Date.now() + limit;
   let misses = 0;
   while (Date.now() < deadline) {
@@ -108,7 +112,8 @@ async function waitFor(id, count, { every, limit, alive, ask = () => call('/resu
     } catch (error) {
       if (!alive()) return null;
       const passing = !error.status || error.status === 429 || error.status === 503;
-      if (!passing || ++misses > 5) throw error;
+      // `patient`: a run already paid for is asked after until its deadline, however long the network stays away.
+      if (!passing || (!patient && ++misses > 5)) throw error;
     }
   }
   throw new Error('等得太久，这次没扒完，请重试。');
@@ -179,23 +184,36 @@ export default function Transcriber({ statsId }) {
     return () => { current = false; };
   }, [instrument, demos]);
   // A link can open a song directly: /transcribe/?song=<key>, or ?song alone for the list.
-  // And a link with a key opens whole songs: the Worker says whether the key is one of its own.
+  // And a link with a key opens whole songs: the Worker says whether the key is one of its own. The key
+  // leaves the address at once and is kept in this browser, so that an address copied to show somebody
+  // a song does not hand them the key, and the next visit needs no link.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search), wanted = params.get('song'), key = params.get('k') || '';
+    const params = new URLSearchParams(window.location.search), wanted = params.get('song'), given = params.get('k') || '';
+    const key = given || keptKey();
+    if (given) { const url = new URL(window.location.href); url.searchParams.delete('k'); window.history.replaceState(null, '', url); }
     if (!key && !(DEMOS && wanted !== null)) return;
-    setInstrument('song');
+    // The link, or the address of a song, opens the songs; a key from an earlier visit only offers them.
+    if (given || wanted !== null) setInstrument('song');
     listSongs().then(setMine, () => {});
     if (wanted) openSong(wanted);
     if (!key) return;
     setSongKey(key);
-    if (!api) { setError('整首歌扒谱还没有接通。'); return; }
+    if (!api) { if (given) setError('整首歌扒谱还没有接通。'); return; }
     call('/song/check', { key }).then(async () => {
       setSongOpen(true);
+      try { localStorage.setItem(KEY_KEPT, key); } catch { /* the link still works each time it is opened */ }
       // A run that was being waited for when the page was closed: pick the wait up again.
       const pending = await loadSong(PENDING).catch(() => null);
-      if (pending?.job && Date.now() - pending.job.started < SONG_WAIT) resumeSong(pending);
+      if (pending?.job && Date.now() - pending.job.started < SONG_WAIT) { setInstrument('song'); resumeSong(pending); }
       else if (pending) dropSong(PENDING).catch(() => {});
-    }, err => setError(err.status ? err.message : '连不上扒谱服务，整首歌现在扒不了。'));
+    }, err => {
+      if (err.status === 403) {
+        // Not a key, or not one any more.
+        try { if (keptKey() === key) localStorage.removeItem(KEY_KEPT); } catch { /* nothing kept */ }
+        if (!given) { setSongKey(''); if (!DEMOS) setInstrument(now => now === 'song' ? 'guitar' : now); return; }
+      }
+      if (given) setError(err.status ? err.message : '连不上扒谱服务，整首歌现在扒不了。');
+    });
   }, []);
   useEffect(() => () => { if (shownAudio.current) URL.revokeObjectURL(shownAudio.current); }, []);
   // The address follows what is open, so a reload or a copied link comes back to the same song.
@@ -446,7 +464,7 @@ export default function Transcriber({ statsId }) {
     const response = await fetch(api + '/song', { method: 'POST', headers: { 'Content-Type': 'audio/wav', 'X-Song-Key': songKey }, body: audio, signal: AbortSignal.timeout(240000) });
     const started = await response.json();
     if (!response.ok) throw Object.assign(new Error(started.error || '扒谱暂时不可用，请稍后再试。'), { status: response.status });
-    if (!alive()) { call('/cancel', { id: started.id }).catch(() => {}); return; }
+    if (!alive()) { call('/cancel', { id: started.id }).catch(() => {}).then(() => forget(started.id)); return; }
     const pending = { key: PENDING, job: { id: started.id, seconds: samples.length / SONG_SAMPLE_RATE, title: track.name, started: Date.now() }, audio };
     await saveSong(pending).catch(() => {});
     await awaitSong(pending, alive);
@@ -456,21 +474,28 @@ export default function Transcriber({ statsId }) {
     job.current = run.id; waitFrom.current = run.started; setBusy('song');
     let answer;
     try {
-      answer = await waitFor(run.id, 0, { every: 10000, limit: Math.max(60000, run.started + SONG_WAIT - Date.now()), alive,
+      // The run is paid for once it starts, so a network that stays away is waited out until the deadline:
+      // giving up early would put the start button back while the run goes on.
+      answer = await waitFor(run.id, 0, { every: 10000, limit: Math.max(60000, run.started + SONG_WAIT - Date.now()), alive, patient: true,
         ask: () => call('/song/result', { id: run.id, seconds: run.seconds }) });
     } catch (err) {
-      // An ending the Worker reported is final; a network that stayed away is not, and a reload asks again.
-      if (err.status && err.status !== 429 && err.status !== 503) dropSong(PENDING).catch(() => {});
+      // An ending the Worker reported is final; a deadline passed is not, and a reload asks once more.
+      if (err.status && err.status !== 429 && err.status !== 503) { dropSong(PENDING).catch(() => {}); forget(run.id); }
       throw err;
     }
     if (!answer) return;
     job.current = '';
     const key = 'my-' + run.started.toString(36);
     const data = { ...answer.song, key, title: run.title, sub: answer.song.summary, own: true };
-    await saveSong({ key, title: run.title, saved: Date.now(), data, audio }).catch(() => {});
-    await dropSong(PENDING).catch(() => {});
-    setMine(await listSongs().catch(() => []));
-    showSong(data, audio);
+    // The run is let go of only once the song is safe here. If the browser will not keep it (no room, or
+    // storage switched off), the run stays at OpenAI and the wait stays kept: a reload fetches the song again.
+    const kept = await saveSong({ key, title: run.title, saved: Date.now(), data, audio }).then(() => true, () => false);
+    if (kept) {
+      await dropSong(PENDING).catch(() => {});
+      forget(run.id);
+      setMine(await listSongs().catch(() => []));
+    } else setError('这首没能存进这个浏览器（空间不够，或者浏览器不让存）。现在可以看，也可以存成 PDF；刷新页面后会重新取一次结果。');
+    showSong({ ...data, kept }, audio);
   }
 
   // Giving up also stops the run on the server, so it stops costing.
@@ -478,7 +503,8 @@ export default function Transcriber({ statsId }) {
     run.current++;
     if (busy === 'song' || busy === 'uploading') dropSong(PENDING).catch(() => {});
     setBusy('');
-    if (job.current) call('/cancel', { id: job.current }).catch(() => {});
+    const id = job.current, wasSong = busy === 'song';
+    if (id) call('/cancel', { id }).catch(() => {}).then(() => { if (wasSong) forget(id); });
     job.current = '';
   }
   function reset() {

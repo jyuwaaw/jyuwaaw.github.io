@@ -1,5 +1,5 @@
 import { IMAGE_URL_BUDGET, MAX_SCREENSHOTS, scoreDimensions } from '../../lib/homescreen-review.mjs';
-import { MAX_APPS, quadrant, readNames, takeDailySlot } from './quadrant.mjs';
+import { MAX_APPS, quadrant, readNames, returnDailySlot, takeDailySlot } from './quadrant.mjs';
 import { MAX_CANDIDATES, MAX_SECONDS } from '../../lib/transcribe.mjs';
 import * as transcribe from './transcribe.mjs';
 import * as song from './song.mjs';
@@ -80,7 +80,7 @@ export default {
     };
     const reply = (status, data) => Response.json(data, { status, headers });
     const path = new URL(request.url).pathname;
-    if (!['/review', '/quadrant', '/transcribe', '/transcribe/result', '/transcribe/cancel', '/transcribe/song', '/transcribe/song/result', '/transcribe/song/check'].includes(path)) return reply(404, { error: '接口不存在。' });
+    if (!['/review', '/quadrant', '/transcribe', '/transcribe/result', '/transcribe/cancel', '/transcribe/song', '/transcribe/song/result', '/transcribe/song/check', '/transcribe/song/forget'].includes(path)) return reply(404, { error: '接口不存在。' });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (request.method !== 'POST') return reply(405, { error: '请使用 POST。' });
     if (!env.OPENAI_API_KEY) return reply(503, { error: '点评服务还没有配置好。' });
@@ -116,6 +116,20 @@ export default {
         return reply(503, { error: '暂时取不到结果，请稍后重试。' });
       }
     }
+    // The page has the song safe, or has given the run up: its stored response is deleted at OpenAI.
+    if (path === '/transcribe/song/forget') {
+      try {
+        const { success } = await env.POLL_LIMIT.limit({ key: visitor });
+        if (!success) return reply(429, { error: '问得太勤了，稍等几秒。' });
+        if (Number(request.headers.get('content-length')) > transcribe.MAX_SMALL_BODY) return reply(413, { error: '请求太大了。' });
+        const body = await transcribe.readBody(request, transcribe.MAX_SMALL_BODY);
+        if (!transcribe.responseId(body?.id)) return reply(400, { error: '请求不完整。' });
+        if (!await song.forgetSong(body.id, env)) return reply(502, { error: '没能删掉，它会按 OpenAI 的期限自己过期。' });
+        return reply(200, { state: 'forgotten' });
+      } catch {
+        return reply(502, { error: '没能删掉，它会按 OpenAI 的期限自己过期。' });
+      }
+    }
     if (path === '/transcribe/song') {
       try {
         const { success } = await env.REVIEW_LIMIT.limit({ key: visitor });
@@ -127,8 +141,11 @@ export default {
         const input = await song.readSong(request).catch(() => null);
         if (!input) return reply(400, { error: '需要一首半分钟到七分钟的歌。' });
         // One run costs dollars, so the day has a small count of its own, for all the keys together.
-        if (!await takeDailySlot(env.QUADRANT_DB, limit, new Date(), 'transcribe-song:')) return reply(429, { error: '今天整首歌的名额用完了，明天再来。' });
-        const { status, result, error } = await song.startSong(input, env);
+        const now = new Date();
+        if (!await takeDailySlot(env.QUADRANT_DB, limit, now, 'transcribe-song:')) return reply(429, { error: '今天整首歌的名额用完了，明天再来。' });
+        const { status, result, error, unstarted } = await song.startSong(input, env);
+        // Only when the recording never reached OpenAI: a start that timed out may have started a run.
+        if (unstarted) await returnDailySlot(env.QUADRANT_DB, now, 'transcribe-song:').catch(() => {});
         return reply(status, result || { error });
       } catch {
         return reply(502, { error: '暂时扒不了，请稍后重试。' });
