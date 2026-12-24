@@ -29,6 +29,6 @@ export const dropSong = key => within('readwrite', store => store.delete(key));
 export async function listSongs() {
   const all = await within('readonly', store => store.getAll());
   return (all || []).filter(record => record.key !== PENDING && record.data)
-    .map(({ key, title, saved, data }) => ({ key, title, saved, seconds: data.seconds, notes: data.notes.length }))
+    .map(({ key, title, saved, data }) => ({ key, title, saved, kind: data.kind, seconds: data.seconds, notes: data.notes.length }))
     .sort((a, b) => b.saved - a.saved);
 }

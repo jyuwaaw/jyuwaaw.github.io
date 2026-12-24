@@ -24,7 +24,8 @@ function SongView({ data, base }) {
 
   const sung = data.kind !== 'piano';
   const facts = [sung ? `唱的旋律 ${data.notes.length} 个音` : `${data.notes.length} 个音`, data.part && `伴奏 ${data.part.length} 个音`,
-    `${data.tempo} 拍/分`, `${data.meter} 拍`, sung && (data.capo ? `吉他变调夹 ${data.capo} 品` : '吉他不用变调夹')].filter(Boolean);
+    // A piano piece whose tempo and meter have not been asked for yet shows none: the score is set on a guess.
+    data.named !== false && `${data.tempo} 拍/分`, data.named !== false && `${data.meter} 拍`, sung && (data.capo ? `吉他变调夹 ${data.capo} 品` : '吉他不用变调夹')].filter(Boolean);
   return <div ref={root} className={look.song}>
     <div className={styles.resultHead}>
       <h2>{data.title}</h2>
