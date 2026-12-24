@@ -1,21 +1,36 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
   MAX_CANDIDATES, MAX_SECONDS, UPLOAD_SAMPLE_RATE, applyCorrections, candidateNotes, instruments,
 } from '@/lib/transcribe.mjs';
 import { ACCEPT, kindOf, takeAdvice, takeGain } from '@/lib/transcribe-input.mjs';
-import { LIBRARY_PATH } from '@/lib/transcribe-library.mjs';
+import { LIBRARY_PATH, pieces } from '@/lib/transcribe-library.mjs';
 import { pianoRoute, pianoStaysHere } from '@/lib/transcribe-piano-route.mjs';
-import { audioContext, decode, decodeFile, monoWindow, peaks, play, wavDataUrl } from './audio.js';
+import { SONG_MAX_SECONDS, SONG_MIN_SECONDS, SONG_SAMPLE_RATE } from '@/lib/transcribe-song.mjs';
+import { audioContext, decode, decodeFile, monoWindow, peaks, play, wavBlob, wavDataUrl } from './audio.js';
+import { PENDING, dropSong, listSongs, loadSong, saveSong } from './song-store.js';
 import About from './About.jsx';
 import Recorder from './Recorder.jsx';
 import ResultView from './ResultView.jsx';
 import ToyStats, { likeLabelZh } from '../ToyStats.jsx';
 import { example } from './example.js';
 import styles from './transcribe.module.css';
+import look from './song.module.css';
+
+// The song view and its editor are fetched when a song is opened: most visitors never open one.
+const SongView = lazy(() => import('./SongView.jsx'));
 
 // The transcriber shares the home-screen Worker: same host, its own routes.
 const reviewUrl = import.meta.env.PUBLIC_HOMESCREEN_API_URL;
 const api = reviewUrl ? reviewUrl.replace(/\/review\/?$/, '') + '/transcribe' : '';
+
+// Whole songs. Transcribing one is for the holders of a link with a key in it (/transcribe/?k=<key>): a run
+// costs dollars, so the page does not offer it to everybody. The songs a visitor has had transcribed are
+// kept in their browser. Examples made offline sit in a folder git ignores, for the dev server only.
+// A link cannot be pasted: a page may not fetch another site's video, so the way in is a screen recording.
+const ONLINE = '曲子在 YouTube 或 B 站上？用手机或平板边播放边录屏，把带声音的录屏放进来就行。';
+const SONGS = '/transcribe/songs.local/';
+const DEMOS = import.meta.env.DEV;
+const SONG_WAIT = 60 * 60000;   // how long a run is waited for, from its start
 
 const STAGES = { draft: '本机草稿', quick: '模型校对过', deep: '精扒', piano: '钢琴模型' };
 const WAVE_BARS = 160;
@@ -78,14 +93,14 @@ async function begin(body, alive) {
 // Asks until the answer is there, or gives null once the visitor has given up.
 // One missed poll is not a failed transcription, so rate limits and network
 // blips get a few more tries.
-async function waitFor(id, count, { every, limit, alive }) {
+async function waitFor(id, count, { every, limit, alive, ask = () => call('/result', { id, count }) }) {
   const deadline = Date.now() + limit;
   let misses = 0;
   while (Date.now() < deadline) {
     await sleep(every);
     if (!alive()) return null;
     try {
-      const data = await call('/result', { id, count });
+      const data = await ask();
       // An answer that arrives after giving up is not shown.
       if (!alive()) return null;
       if (data.state === 'done') return data;
@@ -114,6 +129,13 @@ export default function Transcriber({ statsId }) {
   const [result, setResult] = useState(exampleResult);
   const [auditioning, setAuditioning] = useState(false);  // the chosen window is playing
   const [dragging, setDragging] = useState(false);
+  const [demos, setDemos] = useState(null);       // the examples there are to open; [] when this machine has none
+  const [song, setSong] = useState(null);         // the whole song on show
+  const [songKey, setSongKey] = useState('');     // the key the link carried
+  const [songOpen, setSongOpen] = useState(false); // the Worker took that key: whole songs can be started here
+  const [mine, setMine] = useState([]);           // the songs this browser has had transcribed
+  const shownAudio = useRef('');                  // the blob address of the recording on show, to let it go
+  const waitFrom = useRef(0);                     // when the run being waited for began, if that was before now
   const input = useRef(null);
   const run = useRef(0);                          // bumps to abandon whatever is in flight
   const sent = useRef(null);                      // the last upload, kept for a deep run
@@ -124,6 +146,7 @@ export default function Transcriber({ statsId }) {
   const exampleAudio = useRef(null);
   const playing = useRef(null);
   const view = useRef(null);                      // the result on show, to stop its playback
+  const shelf = useRef(null);                     // where results appear, to scroll a song into view
   const length = track ? Math.min(MAX_SECONDS, track.buffer.duration - start) : 0;
   const working = busy !== '';
 
@@ -146,6 +169,73 @@ export default function Transcriber({ statsId }) {
     return exampleAudio.current;
   }, [result, track]);
   function show(next) { stop(); setResult(next); }
+  // The dev server's list of example songs is asked for the first time that choice is made.
+  useEffect(() => {
+    if (instrument !== 'song' || demos) return;
+    if (!DEMOS) { setDemos([]); return; }
+    let current = true;
+    fetch(SONGS + 'index.json').then(response => response.ok ? response.json() : []).catch(() => [])
+      .then(list => { if (current) setDemos(Array.isArray(list) ? list : []); });
+    return () => { current = false; };
+  }, [instrument, demos]);
+  // A link can open a song directly: /transcribe/?song=<key>, or ?song alone for the list.
+  // And a link with a key opens whole songs: the Worker says whether the key is one of its own.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search), wanted = params.get('song'), key = params.get('k') || '';
+    if (!key && !(DEMOS && wanted !== null)) return;
+    setInstrument('song');
+    listSongs().then(setMine, () => {});
+    if (wanted) openSong(wanted);
+    if (!key) return;
+    setSongKey(key);
+    if (!api) { setError('整首歌扒谱还没有接通。'); return; }
+    call('/song/check', { key }).then(async () => {
+      setSongOpen(true);
+      // A run that was being waited for when the page was closed: pick the wait up again.
+      const pending = await loadSong(PENDING).catch(() => null);
+      if (pending?.job && Date.now() - pending.job.started < SONG_WAIT) resumeSong(pending);
+      else if (pending) dropSong(PENDING).catch(() => {});
+    }, err => setError(err.status ? err.message : '连不上扒谱服务，整首歌现在扒不了。'));
+  }, []);
+  useEffect(() => () => { if (shownAudio.current) URL.revokeObjectURL(shownAudio.current); }, []);
+  // The address follows what is open, so a reload or a copied link comes back to the same song.
+  const settled = useRef(false);
+  useEffect(() => {
+    if (!settled.current) { settled.current = true; return; }
+    const url = new URL(window.location.href);
+    if (instrument === 'song') url.searchParams.set('song', song?.key || ''); else url.searchParams.delete('song');
+    window.history.replaceState(null, '', url);
+  }, [instrument, song]);
+  const toResult = () => setTimeout(() => { const top = shelf.current?.getBoundingClientRect().top; if (top != null) window.scrollBy({ top: top - 88, behavior: 'smooth' }); }, 60);
+  // A song of the visitor's own is shown with the recording it was made from, as a blob address.
+  function showSong(data, audio) {
+    if (shownAudio.current) URL.revokeObjectURL(shownAudio.current);
+    shownAudio.current = audio ? URL.createObjectURL(audio) : '';
+    setSong({ ...data, audio: shownAudio.current || undefined });
+    toResult();   // the result is below the list: bring it up, clear of the site's header
+  }
+  async function openSong(key) {
+    if (song?.key === key) { toResult(); return; }   // already open: only bring it into view
+    stop(); setError('');
+    try {
+      if (key.startsWith('my-')) {
+        const kept = await loadSong(key);
+        if (!kept) throw new Error('gone');
+        showSong(kept.data, kept.audio);
+      } else {
+        setSong(await (await fetch(SONGS + key + '.json')).json());
+        toResult();
+      }
+    }
+    catch { setError(key.startsWith('my-') ? '这首已经不在这个浏览器里了。' : '这首没加载出来，再点一次试试。'); }
+  }
+  async function forgetSong(key) {
+    if (!window.confirm('把这首谱子和它的录音从这个浏览器里删掉？')) return;
+    await dropSong(key).catch(() => {});
+    try { for (const name of Object.keys(localStorage)) if (name.startsWith('note-for-note-edit:' + key + ':')) localStorage.removeItem(name); } catch { /* nothing kept */ }
+    if (song?.key === key) { stop(); setSong(null); }
+    setMine(await listSongs().catch(() => []));
+  }
 
   const choose = useCallback(async files => {
     const file = files.find(kindOf);
@@ -210,10 +300,11 @@ export default function Transcriber({ statsId }) {
 
   // Seconds spent waiting on the model, shown next to how long it usually takes.
   useEffect(() => {
-    if (busy !== 'correcting' && busy !== 'deep') return;
-    const began = Date.now();
-    setWaited(0);
-    const timer = setInterval(() => setWaited(Math.round((Date.now() - began) / 1000)), 1000);
+    if (busy !== 'correcting' && busy !== 'deep' && busy !== 'song') return;
+    const began = busy === 'song' && waitFrom.current ? waitFrom.current : Date.now();
+    const tick = () => setWaited(Math.round((Date.now() - began) / 1000));
+    tick();   // a wait picked up again starts at the time already gone
+    const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
   }, [busy]);
 
@@ -343,9 +434,49 @@ export default function Transcriber({ statsId }) {
     show(deepResult(base, rows, answer));
   });
 
+  // A whole song: the recording goes up as it is, one run works on it for some minutes, and the
+  // answer is kept in this browser with the recording. The run's id is kept too while it is waited for.
+  const transcribeSong = () => work('uploading', async alive => {
+    const length = track.buffer.duration;
+    if (length < SONG_MIN_SECONDS) throw new Error('这段不到半分钟，不像一整首歌。短的独奏请选上面的乐器来扒。');
+    if (length > SONG_MAX_SECONDS) throw new Error(`这首有 ${clock(length)}，整首歌最长 ${SONG_MAX_SECONDS / 60} 分钟。`);
+    const samples = await monoWindow(track.buffer, 0, length, SONG_SAMPLE_RATE);
+    const audio = wavBlob(samples, SONG_SAMPLE_RATE);
+    if (!alive()) return;
+    const response = await fetch(api + '/song', { method: 'POST', headers: { 'Content-Type': 'audio/wav', 'X-Song-Key': songKey }, body: audio, signal: AbortSignal.timeout(240000) });
+    const started = await response.json();
+    if (!response.ok) throw Object.assign(new Error(started.error || '扒谱暂时不可用，请稍后再试。'), { status: response.status });
+    if (!alive()) { call('/cancel', { id: started.id }).catch(() => {}); return; }
+    const pending = { key: PENDING, job: { id: started.id, seconds: samples.length / SONG_SAMPLE_RATE, title: track.name, started: Date.now() }, audio };
+    await saveSong(pending).catch(() => {});
+    await awaitSong(pending, alive);
+  });
+  const resumeSong = pending => work('song', alive => awaitSong(pending, alive));
+  async function awaitSong({ job: run, audio }, alive) {
+    job.current = run.id; waitFrom.current = run.started; setBusy('song');
+    let answer;
+    try {
+      answer = await waitFor(run.id, 0, { every: 10000, limit: Math.max(60000, run.started + SONG_WAIT - Date.now()), alive,
+        ask: () => call('/song/result', { id: run.id, seconds: run.seconds }) });
+    } catch (err) {
+      // An ending the Worker reported is final; a network that stayed away is not, and a reload asks again.
+      if (err.status && err.status !== 429 && err.status !== 503) dropSong(PENDING).catch(() => {});
+      throw err;
+    }
+    if (!answer) return;
+    job.current = '';
+    const key = 'my-' + run.started.toString(36);
+    const data = { ...answer.song, key, title: run.title, sub: answer.song.summary, own: true };
+    await saveSong({ key, title: run.title, saved: Date.now(), data, audio }).catch(() => {});
+    await dropSong(PENDING).catch(() => {});
+    setMine(await listSongs().catch(() => []));
+    showSong(data, audio);
+  }
+
   // Giving up also stops the run on the server, so it stops costing.
   function cancel() {
     run.current++;
+    if (busy === 'song' || busy === 'uploading') dropSong(PENDING).catch(() => {});
     setBusy('');
     if (job.current) call('/cancel', { id: job.current }).catch(() => {});
     job.current = '';
@@ -371,6 +502,9 @@ export default function Transcriber({ statsId }) {
   // A piano's deep run also works out the pedal, which took it a few minutes longer.
   const deepTakes = (sent.current?.instrument || result?.instrument) === 'piano' ? '5–10 分钟' : '1–6 分钟';
   if (busy === 'deep') status = `精扒中… 已用 ${clock(waited)}（通常 ${deepTakes}）`;
+  if (busy === 'uploading') status = '正在上传整首录音…';
+  if (busy === 'song') status = `在扒了… 已用 ${clock(waited)}（通常 5–20 分钟）`;
+  const whole = instrument === 'song';
 
   return <section lang="zh-Hans" className={'wrap ' + styles.page}>
     {dragging && <div className={styles.dropOverlay} aria-hidden="true"><strong>松开即可放入</strong></div>}
@@ -387,7 +521,7 @@ export default function Transcriber({ statsId }) {
           setPanel(next);
           document.getElementById(next + '-tab')?.focus();
         }}>{label}</button>)}
-    </div><a className={styles.libraryLink} href={LIBRARY_PATH + '/'}>谱子库 →</a></div>
+    </div><a className={styles.libraryLink} href={LIBRARY_PATH + '/'}>谱子库<small>{pieces.length} 首</small> →</a></div>
     <div id="about-panel" role="tabpanel" aria-labelledby="about-tab" hidden={panel !== 'about'}><About /></div>
     <div id="tool-panel" role="tabpanel" aria-labelledby="tool-tab" hidden={panel !== 'tool'}>
       <section className={styles.source} aria-label="录音">
@@ -398,6 +532,40 @@ export default function Transcriber({ statsId }) {
         }} />
         {busy === 'recording' ? <Recorder onTake={keepTake} onCancel={() => setBusy('')}
           onFail={message => { setBusy(''); setError(message); }} />
+        : whole ? <div>
+          {/* The song to transcribe, where the link's key allows one; under it, the songs there are to open. */}
+          {songOpen && (!track ? <div className={styles.pick}>
+            <button type="button" className={styles.drop} disabled={working} onClick={() => input.current.click()}>
+              <span className={styles.plus} aria-hidden="true">＋</span>
+              <strong>{busy === 'reading' ? '正在读取…' : '选一首歌'}</strong>
+              <small>录音、视频、录屏都行，也可以直接拖进来</small>
+              <small>要有人唱、有伴奏 · 半分钟到 {SONG_MAX_SECONDS / 60} 分钟</small>
+            </button>
+            <p className={styles.noTake}>{ONLINE}</p>
+          </div> : <div className={styles.take}>
+            <div className={styles.row}><h2>{track.name}</h2><span>整首 {clock(track.buffer.duration)}</span></div>
+            <svg className={styles.wave} viewBox={`0 0 ${WAVE_BARS} 40`} preserveAspectRatio="none" aria-hidden="true">
+              {track.wave.map((peak, i) => <rect key={i} className={styles.peak} x={i + 0.15} width="0.7"
+                y={20 - Math.max(0.5, peak * 18)} height={Math.max(1, peak * 36)} />)}
+            </svg>
+            <div className={styles.tools}>
+              <button type="button" disabled={working} onClick={() => input.current.click()}>换一首</button>
+            </div>
+          </div>)}
+          {(mine.length > 0 || demos?.length > 0) && <div className={look.shelf}>
+            <div className={styles.row}><h2>扒好的歌</h2><span>点一首看谱</span></div>
+            <ul className={look.demos}>
+              {mine.map(d => <li key={d.key} className={look.own}>
+                <button type="button" aria-pressed={song?.key === d.key} onClick={() => openSong(d.key)}>
+                  <span>{d.title}</span><small>{new Date(d.saved).toLocaleDateString('zh-CN')} · {clock(d.seconds)}</small></button>
+                <button type="button" className={look.forget} aria-label={`删掉 ${d.title}`} title="从这个浏览器里删掉" disabled={working} onClick={() => forgetSong(d.key)}>×</button></li>)}
+              {(demos || []).map(d => <li key={d.key}>
+                <button type="button" aria-pressed={song?.key === d.key} onClick={() => openSong(d.key)}>
+                  <span>{d.title}</span><small>{d.sub} · {clock(d.seconds)}</small></button></li>)}
+            </ul>
+          </div>}
+          {!songOpen && !mine.length && !demos?.length && <p className={styles.hint}>{demos ? '这里还没有扒好的歌。' : '正在取列表…'}</p>}
+        </div>
         : !track ? <div className={styles.pick}>
           <button type="button" className={styles.drop} disabled={working} onClick={() => input.current.click()}>
             <span className={styles.plus} aria-hidden="true">＋</span>
@@ -408,6 +576,8 @@ export default function Transcriber({ statsId }) {
           <button type="button" className={styles.mic} disabled={working} onClick={recordTake}>
             <span className={styles.dot} aria-hidden="true" />用麦克风现场录一段
           </button>
+          <p className={styles.noTake}>{ONLINE}</p>
+          <p className={styles.noTake}>手边没有录音？<a href={LIBRARY_PATH + '/'}>谱子库里有 {pieces.length} 首扒好的，可以直接听、直接看谱 →</a></p>
         </div> : <div className={styles.take}>
           <div className={styles.row}>
             <h2>{track.name}</h2>
@@ -439,24 +609,34 @@ export default function Transcriber({ statsId }) {
           {advice && <p className={styles.advice}>{advice}</p>}
         </div>}
         <div className={styles.setup}>
-          <div className={styles.row}><h2>这是什么乐器</h2></div>
+          <div className={styles.row}><h2>录音里是什么</h2></div>
           <div className={styles.modes} role="group" aria-label="乐器">
             {instruments.map(i => <button key={i.key} type="button" disabled={working} aria-pressed={instrument === i.key}
               onClick={() => setInstrument(i.key)}>{i.label}</button>)}
+            {(DEMOS || songKey) && <button type="button" disabled={working} aria-pressed={whole} onClick={() => { stop(); setInstrument('song'); }}>一首歌</button>}
           </div>
-          <p className={styles.hint}>{instrument === 'piano' && local
+          <p className={styles.hint}>{whole
+            ? (songOpen ? '有人唱、有伴奏的整首歌：扒出唱的旋律、每小节的和弦和段落。点「开始扒整首」后，整首录音会发给 OpenAI 的模型，要等 5–20 分钟：页面可以放着不管，关掉再打开也会接着等。扒好的谱子和录音只存在这个浏览器里。每天名额很少。'
+              : '有人唱、有伴奏的整首歌：唱的旋律、每小节的和弦和段落。一首要跑 5–20 分钟，只对拿到专门链接的人开放。')
+            : instrument === 'piano' && local
             ? '钢琴的音符和踏板直接在你的浏览器里扒，不上传录音，也不限次数。扒完后如果想自动识别速度和调，或者精扒，那时才会把这段录音发给 OpenAI。'
             : '音符先在你的浏览器里识别，不上传。点「开始扒谱」后，选中的这段录音和识别到的音符会发给 OpenAI 的模型校对。'}</p>
           {error && <p role="alert" className={styles.error}>{error}</p>}
-          <button type="button" className={styles.action} disabled={!track || working} onClick={transcribe}>
+          {/* A whole song can be started only where the link's key allows it: otherwise no button that only says no. */}
+          {!whole && <button type="button" className={styles.action} disabled={!track || working} onClick={transcribe}>
             {status || (track ? '开始扒谱' : '先放一段录音')}
-          </button>
-          {(busy === 'correcting' || busy === 'deep') && <button type="button" className={styles.cancel} onClick={cancel}>不等了</button>}
+          </button>}
+          {whole && songOpen && <button type="button" className={styles.action} disabled={!track || working} onClick={transcribeSong}>
+            {status || (track ? '开始扒整首' : '先放一首歌')}
+          </button>}
+          {(busy === 'correcting' || busy === 'deep' || busy === 'song') && <button type="button" className={styles.cancel} onClick={cancel}>不等了</button>}
         </div>
       </section>
 
-      <section className={styles.result} aria-live="polite" aria-busy={working}>
-        {!result ? <p className={styles.empty}>选好乐器，点「开始扒谱」。扒出来的音会出现在这里。</p>
+      <section ref={shelf} className={styles.result} aria-live="polite" aria-busy={working}>
+        {whole ? (song ? <Suspense fallback={<p className={styles.empty}>正在打开谱子…</p>}><SongView key={song.key} data={song} base={SONGS} /></Suspense>
+          : <p className={styles.empty}>{songOpen ? '放一首歌，点「开始扒整首」。扒好的和弦谱、简谱和五线谱会出现在这里。' : '在上面点一首扒好的歌，它的和弦谱、简谱和五线谱会出现在这里。'}</p>)
+          : !result ? <p className={styles.empty}>选好乐器，点「开始扒谱」。扒出来的音会出现在这里。</p>
           : <ResultView ref={view} result={result} badge={result.source === 'example' ? '示例' : STAGES[result.stage]} recording={recording} onPlay={quiet}
             credit={result.source === 'example' && <span className={styles.credit}>示例录音来自 <a href="https://guitarset.weebly.com/" rel="noopener">GuitarSet</a>（CC BY 4.0）</span>}>
             {result.stage === 'quick' && result.deep && sent.current && <div className={styles.deep}>

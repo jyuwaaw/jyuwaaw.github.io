@@ -34,6 +34,12 @@
     // takes many addresses. A launch does not raise these. "0" keeps no share.
     "TRANSCRIBE_VISITOR_DAILY_LIMIT": "10",
     "TRANSCRIBE_VISITOR_DEEP_DAILY_LIMIT": "1",
+    // Whole songs with a singer (song.mjs), only for links that carry a key: the keys are the secret
+    // TRANSCRIBE_SONG_KEYS, one or several separated by commas, each at least 16 characters. A song is a
+    // run of several minutes; what one took and cost through the API is in tools/transcribe-eval/README.md.
+    // "0" switches the route off, and so does having no key.
+    "TRANSCRIBE_SONG_EFFORT": "medium",
+    "TRANSCRIBE_SONG_DAILY_LIMIT": "3",
     // A launch: more runs a day at first, back to the two counts above by itself.
     // TRANSCRIBE_LAUNCH is the first day (YYYY-MM-DD, a UTC day, which starts at 08:00 in Beijing);
     // empty means no launch. Each step is "<days from the launch>:<quick>/<deep>".

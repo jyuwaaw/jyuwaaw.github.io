@@ -98,8 +98,8 @@ export async function monoWindow(buffer, start, seconds, rate) {
   return (await offline.startRendering()).getChannelData(0);
 }
 
-// Mono samples -> the 16-bit WAV data URL the Worker expects.
-export function wavDataUrl(samples, rate) {
+// Mono samples -> a 16-bit WAV file.
+export function wavBlob(samples, rate) {
   const view = new DataView(new ArrayBuffer(44 + samples.length * 2));
   const text = (at, value) => { for (let i = 0; i < value.length; i++) view.setUint8(at + i, value.charCodeAt(i)); };
   text(0, 'RIFF'); view.setUint32(4, 36 + samples.length * 2, true); text(8, 'WAVEfmt ');
@@ -110,11 +110,17 @@ export function wavDataUrl(samples, rate) {
     const sample = Math.max(-1, Math.min(1, samples[i]));
     view.setInt16(44 + i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
   }
+  return new Blob([view.buffer], { type: 'audio/wav' });
+}
+
+// Mono samples -> the 16-bit WAV data URL the Worker expects for a short recording.
+export function wavDataUrl(samples, rate) {
+  const blob = wavBlob(samples, rate);
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
     reader.onerror = () => reject(new Error('录音没能打包，请重试。'));
-    reader.readAsDataURL(new Blob([view.buffer], { type: 'audio/wav' }));
+    reader.readAsDataURL(blob);
   });
 }
 
