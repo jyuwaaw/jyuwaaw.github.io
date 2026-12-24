@@ -1,0 +1,89 @@
+/* A whole song as a result. Colours and buttons come from transcribe.module.css. */
+.sub { margin-top:8px; color:var(--muted); font-size:.9rem }
+/* A finger is not a pointer: no double-tap zoom on the controls, and every one of them big enough to hit. */
+.song button, .song select { touch-action:manipulation }
+
+/* Listening, kept in reach under the site's header while the page scrolls. */
+.dock { position:sticky; top:var(--dock-top,72px); z-index:5; margin:18px calc(-1 * clamp(18px,2.8vw,32px)) 0; padding:12px clamp(18px,2.8vw,32px) 12px; background:var(--surface); border-bottom:1px solid var(--border) }
+.listen { display:flex; align-items:center; flex-wrap:wrap; gap:10px 14px }
+.clock { margin-left:auto; color:var(--muted); font-size:.88rem; font-variant-numeric:tabular-nums }
+
+/* The song from end to end: its sections, and a line where the music is. */
+.timeline { position:relative; height:34px; margin-top:12px; border-radius:8px; background:var(--surface-2); overflow:hidden; cursor:pointer; touch-action:pan-y; user-select:none; -webkit-user-select:none }
+.section { position:absolute; top:0; bottom:0; display:flex; align-items:center; justify-content:center; box-sizing:border-box; border-right:2px solid var(--surface); color:var(--muted); font-size:.76rem; white-space:nowrap; overflow:hidden; pointer-events:none }
+.section[data-now] { background:var(--border-2); color:var(--text); font-weight:650 }
+.playhead { position:absolute; top:0; bottom:0; width:3px; margin-left:-1.5px; background:var(--accent); pointer-events:none }
+
+/* What to look at, and the way into changing it. */
+/* One height whatever it holds, so the line under the dock stays put when the view changes. */
+.switches { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; min-height:50px; margin-top:12px }
+.switches > div { flex:0 1 auto; margin:0 }
+.song .editToggle { margin-left:auto; border-color:var(--accent); color:var(--accent); background:transparent; font-weight:650 }
+.song .editToggle[aria-pressed=true] { background:var(--accent); color:var(--on-accent) }
+
+/* Changing a note: what is picked, then what can be done to it, as buttons. */
+.editBar { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; margin-top:12px; padding-top:10px; border-top:1px dashed var(--border); font-size:.9rem }
+.editBar strong { flex:1 1 100%; font-weight:650 }
+.pad { display:flex; flex-wrap:wrap; gap:8px 14px }
+.pad span { display:flex; gap:4px }
+.pad button { min-height:40px; padding:6px 12px; font-size:.86rem; white-space:nowrap }
+.count { color:var(--muted); font-size:.84rem }
+.keys { flex:1 1 100%; color:var(--muted); font-size:.8rem }
+.keys summary { width:max-content; cursor:pointer }
+.keys p { margin-top:6px; line-height:2 }
+.keys kbd { font:inherit; font-size:.9em; padding:1px 6px; border:1px solid var(--border-2); border-radius:5px; background:var(--surface-2) }
+
+.stage { position:relative; margin-top:18px }
+/* Out of sight but still laid out, so the engraver can measure its text. */
+.offstage { position:absolute; left:0; right:0; height:0; overflow:hidden; visibility:hidden; pointer-events:none }
+
+/* The chords, one cell a bar. */
+.sectionName { margin:18px 0 8px; color:var(--muted); font-size:.84rem; font-weight:600; letter-spacing:.03em; font-variant-numeric:tabular-nums }
+.sectionName:first-child { margin-top:0 }
+.shapes { display:flex; margin-bottom:16px }
+.bars { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px }
+.bars .barCell { display:flex; justify-content:space-between; gap:8px; min-width:0; min-height:46px; padding:11px 12px; border-color:var(--border); background:var(--bg); font-weight:650; text-align:left }
+.barCell span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.bars .barCell[data-now] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent) }
+.barCell .held { color:var(--faint); font-weight:400 }
+.tip { margin-top:14px; color:var(--muted); font-size:.84rem }
+
+/* The score. It is set for the width it has, so it never scrolls sideways. */
+.paper { color:var(--text); touch-action:manipulation }
+.paper :global(.abcjs-note), .paper :global(.abcjs-rest) { cursor:pointer }
+.paper :global(.nfn-picked), .paper :global(.nfn-picked) * { fill:var(--workshop-red) !important; color:var(--workshop-red) !important }
+.paper :global(.nfn-cursor) { stroke:var(--accent); stroke-width:2.5; opacity:.8; pointer-events:none }
+
+/* 简谱: numbers set by the page itself, evenly in time. */
+.jianpu svg { display:block; width:100%; height:auto; fill:currentColor; font-variant-numeric:tabular-nums; user-select:none; -webkit-user-select:none }
+.jianpu :global(.jp-back) line { stroke:var(--border-2); stroke-width:1 }
+.jianpu :global(.jp-small) { fill:var(--muted); font-size:10.5px }
+.jianpu :global(.jp-chord) { font-size:12.5px; font-weight:650 }
+.jianpu :global(.jp-sign) { font-family:"Apple Symbols","Arial Unicode MS","Segoe UI Symbol","Noto Sans Symbols2",sans-serif; font-weight:400 }
+.jianpu :global(.jp-arcs) path { fill:none; stroke:currentColor; stroke-width:1.1 }
+.jianpu :global(.jp-hit) { fill:transparent; cursor:pointer }
+
+/* The examples to open, where the recording would be chosen. */
+.demos { display:grid; gap:6px; margin:0; padding:0; list-style:none }
+.demos button { display:flex; align-items:baseline; justify-content:space-between; gap:4px 12px; flex-wrap:wrap; width:100%; min-height:48px; background:var(--surface); text-align:left }
+.demos button[aria-pressed=true] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent) }
+.demos small { color:var(--muted); font-size:.8rem; font-variant-numeric:tabular-nums }
+.keep + div { margin-top:10px }
+.song .keep button { border-color:var(--accent); color:var(--accent); font-weight:650 }
+.keepNote { color:var(--muted); font-size:.84rem }
+.keepNote[role=button] { color:var(--accent); font-weight:650; text-decoration:underline; text-underline-offset:3px; cursor:pointer }
+.shelf { margin-top:18px }
+.shelf:first-child { margin-top:0 }
+.own { display:flex; gap:6px }
+.own > button:first-child { flex:1; min-width:0 }
+.demos .forget { flex:none; width:44px; justify-content:center; color:var(--muted); font-size:1.1rem }
+
+/* A tablet, upright or on its side: touch-sized controls. */
+@media (pointer:coarse) {
+  .song button, .song select { min-height:44px }
+  .timeline { height:44px }
+}
+@media(max-width:700px) {
+  .bars { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .clock { margin-left:0 }
+}

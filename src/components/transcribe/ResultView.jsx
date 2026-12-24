@@ -139,12 +139,14 @@ export default function ResultView({ result, badge, recording, onPlay, credit, c
           }}>{label}</button>)}
         </div>}
         {result.pedal && <div className={styles.modes} role="group" aria-label="踏板">
-          <button type="button" aria-pressed={pedalOn} title="踩着踏板时，松开的键继续响" onClick={() => {
+          <button type="button" aria-pressed={pedalOn} disabled={Boolean(recording) && mix === 'original'} title="踩着踏板时，松开的键继续响" onClick={() => {
             setPedalOn(!pedalOn);
             if (player) listen(player.time(), { withPedal: !pedalOn });
           }}>踏板</button>
         </div>}
-        <label className={styles.voice}>音色<select value={voice} onChange={event => chooseVoice(event.target.value)}>
+        {/* The voice is what the notes are played on: with only the recording playing there is nothing to choose. */}
+        <label className={styles.voice}>音色<select value={voice} disabled={Boolean(recording) && mix === 'original'}
+          title={recording && mix === 'original' ? '原声是录音本身，选「扒出来的」或「一起」才用得上音色' : undefined} onChange={event => chooseVoice(event.target.value)}>
           {VOICES.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}</select>
           {fetching ? <span role="status">{fetching.total ? `下载采样 ${fetching.loaded}/${fetching.total}` : '下载采样…'}</span>
             : voiceError && <span role="alert" className={styles.voiceError}>{voiceError}</span>}</label>

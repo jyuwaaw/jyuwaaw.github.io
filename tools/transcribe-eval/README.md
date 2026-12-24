@@ -157,6 +157,19 @@ The score and the tab put every note on a sixteenth. With the grid fixed at the 
 
 GuitarSet was played to a click, so there plain rounding at the labelled tempo is the reference and following the player can only lose. On the deep runs it loses nothing on g2 (186 of 186) and one to three notes of 48 on g1, across the same range of tempos. On GuitarSet's own onsets for g2, 6 of 176 notes move, and 37 when the stated tempo is 0.8% slow. g1 as annotated is phrased too freely, and g3 is in triplets, for a sixteenth grid to be right about either: the page has no tuplets.
 
+## A whole song with a singer
+
+The route for the holders of a key (`workers/homescreen/song.mjs`) hands a whole recording to one deep run and asks for the sung melody, the chords of each bar and the sections. It was run once through the API, on one pop song of 201 seconds (piano, drums and a singer), and it has no reference: the numbers below are agreement with an earlier run of the same model on the same recording through Codex, not accuracy.
+
+- The sandbox needs more than its default 1 GB. The first run built an array of about 700 MB in its twelfth step, the sandbox lost its state, and the response ended as `failed` after 170 seconds with no usage reported. With `memory_limit: "4g"` and a sentence in the prompt about memory, the second run finished.
+- That run took 391 seconds and 37 code steps of the 200 it may use. The response reports 52,112 input tokens (5,607 cached) and 14,380 output tokens: about a dollar at the list price ($8 and $40 a million), before the sandbox's own fee. It is what the response says it used; the bill was not looked at.
+- Against the Codex run: the same chord (root and major or minor) for all of the 195 seconds where both name one; 425 of its 455 sung notes have a note starting within 100 ms here, and 86% of the 455 have the same pitch. Both put the tempo at 118, the key at E minor and the first downbeat at 0.071 s, and cut the song into the same six sections in the same order, with boundaries up to two seconds apart.
+- The Codex run took 688 seconds for the same song. Two other songs of about five minutes took 17 and 23 minutes there and have not been run through the API.
+
+The run is stored at OpenAI (`store: true`), unlike a short recording's: an unstored background response is deleted about ten minutes after it ends, and a visitor may come back for a song later than that. The page asks for it to be deleted once the song is saved in the browser.
+
+The page flow around it (the key, the upload, waiting through a reload and through a network that stays away, the song kept in the browser or refused by it, giving up, the day's count) was run in Chrome on a production build against this Worker code with a pretend OpenAI behind it.
+
 ## Reproducing
 
 ```sh

@@ -4,7 +4,7 @@
 .page h1 small { margin-left:.55em; color:var(--muted); font-size:clamp(17px,.3em,27px); letter-spacing:0; white-space:nowrap }
 .intro { margin:18px 0 36px; color:var(--muted); max-width:36em }
 .stats { margin:-14px 0 26px }
-.panelBar { display:flex; align-items:center; justify-content:space-between; gap:8px 16px; margin-bottom:24px; border-bottom:1px solid var(--border) }
+.panelBar { display:flex; align-items:center; flex-wrap:wrap; gap:0 8px; margin-bottom:24px; border-bottom:1px solid var(--border) }
 .panelTabs { display:flex; gap:8px }
 .page .panelTabs button { color:var(--muted); border:0; border-radius:0; border-bottom:3px solid transparent; background:transparent }
 .page .panelTabs button[aria-selected=true] { border-bottom-color:var(--accent); color:var(--text); font-weight:650 }
@@ -66,6 +66,7 @@
 .page .playButton { min-width:6.2em; background:var(--text); color:var(--surface); border-color:transparent; font-weight:650 }
 .voice { display:flex; align-items:center; gap:6px; flex-wrap:wrap; color:var(--muted); font-size:.86rem; font-variant-numeric:tabular-nums }
 .voiceError { color:var(--workshop-red) }
+.voice select:disabled { opacity:.45 }
 .voice select { font:inherit; color:var(--text); background:var(--surface-2); border:1px solid var(--border-2); border-radius:8px; padding:6px 8px }
 .sheet { display:flex; align-items:center; gap:8px; flex-wrap:wrap; color:var(--muted); font-size:.86rem }
 .sheet label { display:flex; align-items:center; gap:6px }
@@ -146,8 +147,13 @@ i.pedalKey { background:var(--muted); opacity:.55 }
 .about small { display:block; margin-top:10px; color:var(--muted); font-size:.84rem; line-height:1.65 }
 
 /* The library: its list, and the page of one piece. */
-.libraryLink { padding:8px 2px; color:var(--muted); font-size:.92rem; white-space:nowrap }
-.libraryLink:hover { color:var(--accent) }
+/* Its way in sits with the tabs, and looks like one: a small link at the far end was easy to miss. */
+.libraryLink { display:flex; align-items:baseline; gap:6px; padding:8px 14px; border-bottom:3px solid transparent; color:var(--muted); white-space:nowrap }
+.libraryLink small { padding:1px 7px; border-radius:999px; background:var(--surface-2); font-size:.76rem; font-variant-numeric:tabular-nums }
+.libraryLink:hover { color:var(--accent); border-bottom-color:var(--border-2) }
+.noTake { margin-top:4px; color:var(--muted); font-size:.86rem; text-align:center }
+.noTake a { text-decoration:underline; text-underline-offset:3px }
+.noTake a:hover { color:var(--accent) }
 .crumbs { margin-bottom:14px; color:var(--muted); font-size:.9rem }
 .crumbs a,.intro a,.pieceFacts a,.pieceNext a { text-decoration:underline; text-underline-offset:3px }
 .page h1.pieceTitle { font:650 clamp(30px,4.4vw,52px)/1.15 var(--sans); letter-spacing:-.03em; text-wrap:balance }

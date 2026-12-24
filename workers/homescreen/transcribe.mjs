@@ -73,7 +73,7 @@ export const visitorScope = (name, deep) => `visitor-${deep ? 'deep' : 'quick'}:
 export async function forgetVisitors(db, now = new Date()) {
   await db.prepare("DELETE FROM quadrant_daily WHERE day LIKE 'visitor-%' AND substr(day, -10) < ?1").bind(now.toISOString().slice(0, 10)).run();
 }
-const FILE_NAME = 'recording.wav';
+export const FILE_NAME = 'recording.wav';
 
 const describe = (anchor, about) => `Then describe the music so the notes can be written as a score:
 - tempo_bpm: quarter notes per minute, to one decimal when you can measure it that finely. In 6/8, 9/8 or 12/8, that is the dotted-quarter pulse times 1.5.
@@ -131,8 +131,8 @@ ${describe('note', 'how sure you are of the notes')}`;
 const string = { type: 'string' };
 const number = { type: 'number' };
 const integer = { type: 'integer' };
-const record = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
-const description = {
+export const record = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+export const description = {
   usable: { type: 'boolean' },
   summary: string,
   tempo_bpm: number,
@@ -203,9 +203,9 @@ export async function readRequest(request) {
   return modes.includes(mode) && instrument && audio && rows ? { mode, instrument, audio, rows } : null;
 }
 
-const api = (path, env, init = {}) => fetch('https://api.openai.com/v1' + path, {
+export const api = (path, env, init = {}, wait = 25000) => fetch('https://api.openai.com/v1' + path, {
   ...init, headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, ...init.headers },
-  signal: AbortSignal.timeout(25000),
+  signal: AbortSignal.timeout(wait),
 });
 
 // The sandbox reads the recording as a file. OpenAI deletes it an hour after
@@ -214,12 +214,17 @@ async function upload(audio, env) {
   const base64 = audio.slice(WAV_PREFIX.length);
   // The built-in decoder where the runtime has one: 2 MB in a loop is CPU time a Worker pays for.
   const bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(base64) : Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+  return uploadFile(new Blob([bytes], { type: 'audio/wav' }), env);
+}
+
+// `keep` is how long OpenAI holds the file, `wait` how long the upload may take.
+export async function uploadFile(blob, env, { keep = 3600, wait = 25000 } = {}) {
   const form = new FormData();
   form.append('purpose', 'user_data');
   form.append('expires_after[anchor]', 'created_at');
-  form.append('expires_after[seconds]', '3600');
-  form.append('file', new Blob([bytes], { type: 'audio/wav' }), FILE_NAME);
-  const response = await api('/files', env, { method: 'POST', body: form });
+  form.append('expires_after[seconds]', String(keep));
+  form.append('file', blob, FILE_NAME);
+  const response = await api('/files', env, { method: 'POST', body: form }, wait);
   if (!response.ok) {
     console.log('transcribe upload failed', response.status, (await response.text()).slice(0, 300));
     return null;
