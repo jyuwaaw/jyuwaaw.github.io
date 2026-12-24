@@ -6,7 +6,7 @@
 import { SONG_PLAYS, SONG_STOP } from './song-events.js';
 import { toAbc, barGrid, splitDuration, keySignature, toMidi } from '@/lib/transcribe-score.mjs';
 import { jianpu, jianpuBase, jianpuGroup } from '@/lib/transcribe-jianpu.mjs';
-import { audioContext } from './audio.js';
+import { audioContext, musicPlays } from './audio.js';
 import { BUILT_IN, VOICES, loadVoice, readyVoice } from './voices.js';
 
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
@@ -554,6 +554,7 @@ export function mountSong(root, SONG, { abcjs, base, classes }) {
   const playing = () => (isSynth() ? synthPlaying : !original.paused);
   const now = () => (isSynth() ? (synthPlaying ? Math.min(SONG.seconds, ctx.currentTime - t0) : pausedAt) : original.currentTime || 0);
   function audio() {
+    musicPlays();   // an iPhone's silent switch would mute the notes otherwise
     if (!ctx) {
       ctx = audioContext(); master = ctx.createGain(); master.gain.value = 0.9;
       limiter = ctx.createDynamicsCompressor(); master.connect(limiter); limiter.connect(ctx.destination);
