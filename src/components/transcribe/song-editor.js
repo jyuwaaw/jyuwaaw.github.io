@@ -3,6 +3,7 @@
 // The notes are put on the sixteenth-note grid once; from then on they live on that grid (start, length, pitch),
 // so moving one note never re-fits the others. The recording's own timing is kept as a map from grid steps to
 // seconds, taken from where the notes were actually played.
+import { SONG_PLAYS, SONG_STOP } from './song-events.js';
 import { toAbc, barGrid, splitDuration, keySignature, toMidi } from '@/lib/transcribe-score.mjs';
 import { jianpu, jianpuBase, jianpuGroup } from '@/lib/transcribe-jianpu.mjs';
 import { audioContext } from './audio.js';
@@ -628,6 +629,7 @@ export function mountSong(root, SONG, { abcjs, base, classes }) {
     else { if (original.ended || original.currentTime > SONG.seconds - 0.3) original.currentTime = 0; scheduledTo = original.currentTime; original.play().then(show, show); }
   }
   function start() {
+    window.dispatchEvent(new Event(SONG_PLAYS));   // the page's other sound, a stretch being auditioned, gives way
     audio();   // a tap has to wake the audio clock before anything is waited for
     if (mode === 'original' || voiceId === BUILT_IN || (sampler && sampler.id === voiceId && readyVoice(voiceId, pitchesNow()))) { begin(); return; }
     waiting = true; show();
@@ -870,6 +872,9 @@ export function mountSong(root, SONG, { abcjs, base, classes }) {
   window.scoreDebug = () => ({ abc: currentAbc, selected, note: selected === null ? null : byId(selected), rest: restPick, notes: notes.length, changes: changes(), redo: redo.length, events: events.length, tokens: tokens.length, time: now(), playing: playing(), cursor: cursor && cursor.style.display !== 'none' ? Number(cursor.getAttribute('x1')) : null, picked: painted.length, mode, view, editing, bars: barCells.size, liveBar, voice: voiceId, sampled: Boolean(sampler), lines: paper.querySelectorAll('.abcjs-staff-wrapper').length, width: drawnWidth,
     sounds: sounding ? sounding.slice(0, 6).map(x => round3(x.on)) : null, numbers: symbols.length, numbersPicked: numberPainted.length, numbersText: symbols.slice(0, 400).map(s => (s.kind === 'dash' ? '-' : s.kind === 'dot' ? '.' : (s.tied ? '~' : '') + s.accidental + s.digit + (s.octave > 0 ? "'".repeat(s.octave) : ','.repeat(-s.octave)) + '_'.repeat(s.lines) + (s.dotted ? '.' : ''))).join(' ') });
   drawTimeline(); drawChords(); arrange(); render(); show(); tick();
+
+  // The page stops everything that sounds before it records, auditions or starts a run: this too.
+  listen(window, SONG_STOP, () => { if (playing() || waiting) stop(); });
 
   return () => {
     dead = true; clearInterval(timer); clearTimeout(again); cancelAnimationFrame(frame); watcher?.disconnect(); loads++;

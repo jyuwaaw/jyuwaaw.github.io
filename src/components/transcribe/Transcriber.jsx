@@ -9,6 +9,7 @@ import { PIECE_MAX_SECONDS, pieceData, pieceSheet, pieceWindow } from '@/lib/tra
 import { SONG_MAX_SECONDS, SONG_MIN_SECONDS, SONG_SAMPLE_RATE } from '@/lib/transcribe-song.mjs';
 import { audioContext, decode, decodeFile, monoWindow, peaks, play, wavBlob, wavDataUrl } from './audio.js';
 import { PENDING, dropSong, listSongs, loadSong, saveSong } from './song-store.js';
+import { SONG_PLAYS, SONG_STOP } from './song-events.js';
 import About from './About.jsx';
 import Recorder from './Recorder.jsx';
 import ResultView from './ResultView.jsx';
@@ -160,14 +161,18 @@ export default function Transcriber({ statsId }) {
   const playing = useRef(null);
   const view = useRef(null);                      // the result on show, to stop its playback
   const piece = useRef(null);                     // the whole piano piece on show, as the piano model found it
+  const pieceRun = useRef(null);                  // what stops the piano model while it hears a whole piece
+  const [pieceRunning, setPieceRunning] = useState(false);
   const shelf = useRef(null);                     // where results appear, to scroll a song into view
   const length = track ? Math.min(MAX_SECONDS, track.buffer.duration - start) : 0;
   const working = busy !== '';
 
   const quiet = useCallback(() => { playing.current?.stop(); playing.current = null; setAuditioning(false); }, []);
-  // Everything that sounds: the window being auditioned and the result.
-  const stop = useCallback(() => { quiet(); view.current?.stop(); }, [quiet]);
+  // Everything that sounds: the window being auditioned, the result, and a song or piece on show (which
+  // has its own player and hears of it by an event).
+  const stop = useCallback(() => { quiet(); view.current?.stop(); window.dispatchEvent(new Event(SONG_STOP)); }, [quiet]);
   useEffect(() => stop, [stop]);
+  useEffect(() => { window.addEventListener(SONG_PLAYS, quiet); return () => window.removeEventListener(SONG_PLAYS, quiet); }, [quiet]);
   function audition() {
     stop();
     playing.current = play({ buffer: track.buffer, start, seconds: length, notes: [], mix: 'original', onEnd: () => { playing.current = null; setAuditioning(false); } });
@@ -266,10 +271,14 @@ export default function Transcriber({ statsId }) {
     }
     catch { setError(key.startsWith('my-') ? '这首已经不在这个浏览器里了。' : '这首没加载出来，再点一次试试。'); }
   }
+  // The corrections a visitor made by hand to a song kept here.
+  function dropEdits(key) {
+    try { for (const name of Object.keys(localStorage)) if (name.startsWith('note-for-note-edit:' + key + ':')) localStorage.removeItem(name); } catch { /* nothing kept */ }
+  }
   async function forgetSong(key) {
     if (!window.confirm('把这首谱子和它的录音从这个浏览器里删掉？')) return;
     await dropSong(key).catch(() => {});
-    try { for (const name of Object.keys(localStorage)) if (name.startsWith('note-for-note-edit:' + key + ':')) localStorage.removeItem(name); } catch { /* nothing kept */ }
+    dropEdits(key);
     if (song?.key === key) { stop(); setSong(null); }
     const left = await listSongs().catch(() => []);
     setMine(left);
@@ -380,7 +389,7 @@ export default function Transcriber({ statsId }) {
   // says what happened and leaves the other way to a second click. `local` is
   // what the visitor was reading when they clicked, and pianoRoute holds to it
   // whatever the browser answers now and whatever happened before.
-  async function pianoModel(from = start, seconds = length, piece = false) {
+  async function pianoModel(from = start, seconds = length, piece = null) {
     let found = null;
     try {
       setStep('look');
@@ -400,18 +409,21 @@ export default function Transcriber({ statsId }) {
           setLocal(true);
           setStep('download');
           found = await pianoNotes(await monoWindow(track.buffer, from, seconds, PIANO_SAMPLE_RATE), seconds, provider,
-            (stage, done) => { setStep(stage); setProgress(done); });
+            (stage, done) => { setStep(stage); setProgress(done); }, piece?.signal);
         }
       }
     } catch (error) {
-      console.warn('The piano model did not run.', error);
+      if (!piece?.signal.aborted) console.warn('The piano model did not run.', error);
     } finally { setStep(''); setProgress(0); }
+    if (piece?.signal.aborted) return null;   // stopped by the visitor: nothing failed
     if (found?.rows.length) return found;
+    // A whole piece asks far more of the graphics card than half a minute does: its failure does not
+    // take the model away from the short window, which may well still run.
+    if (piece) throw new Error((found ? '钢琴模型没识别到音符。' : '钢琴模型这次没能把整首跑下来。') + '可以再试一次，或者只扒其中 30 秒。');
     pianoFailed.current = true;
     setLocal(false);
     throw new Error((found ? '钢琴模型没识别到音符。' : '钢琴模型这次没能跑起来。')
-      + (piece ? '整首只有它能扒。可以选其中 30 秒，点「开始扒谱」用通用的办法：本机先找音，再把那段录音发给 OpenAI 的模型校对。'
-        : '再点一次「开始扒谱」会改用通用的办法：本机先找音，再把这段录音发给 OpenAI 的模型校对。'));
+      + '再点一次「开始扒谱」会改用通用的办法：本机先找音，再把这段录音发给 OpenAI 的模型校对。');
   }
 
   const transcribe = () => work('detecting', async alive => {
@@ -450,7 +462,11 @@ export default function Transcriber({ statsId }) {
     const seconds = track.buffer.duration;
     if (seconds > PIECE_MAX_SECONDS) throw new Error(`这首有 ${clock(seconds)}，整首最长 ${PIECE_MAX_SECONDS / 60} 分钟。`);
     setProgress(0);
-    const piano = await pianoModel(0, seconds, true);
+    const stopper = new AbortController();
+    pieceRun.current = stopper; setPieceRunning(true);
+    let piano;
+    try { piano = await pianoModel(0, seconds, stopper); }
+    finally { if (pieceRun.current === stopper) { pieceRun.current = null; setPieceRunning(false); } }
     if (!alive()) return;
     if (!piano) throw new Error('这个浏览器跑不了钢琴模型，整首扒不了。可以选其中 30 秒，点「开始扒谱」。');
     setStep('keep');
@@ -462,15 +478,21 @@ export default function Transcriber({ statsId }) {
     } finally { setStep(''); }
   });
   // Shows a piece and keeps it in the browser, with what the piano model found, so that it can be named later.
-  async function keepPiece(record) {
-    const data = pieceData(record);
-    const kept = await saveSong({ ...record, data }).then(() => true, () => false);
+  // `reset`: the score is set on another grid than before, and corrections made on the old one would land on
+  // the wrong notes. They go once the new score is safely kept. Where it could not be kept, the browser still
+  // holds the old score with its corrections, and the new one is shown under a name of its own, apart from them.
+  async function keepPiece(record, reset = false) {
+    const kept = await saveSong({ ...record, data: pieceData(record) }).then(() => true, () => false);
     if (kept) {
+      if (reset) dropEdits(record.key);
       try { localStorage.setItem(SONGS_HERE, '1'); } catch { /* found again by its address */ }
       setMine(await listSongs().catch(() => []));
-    } else setError('这首没能存进这个浏览器。现在可以看，也可以存成 PDF；这一页关掉后就没有了。');
+    } else {
+      if (reset) record = { ...record, key: record.key + '-named' };
+      setError('这首没能存进这个浏览器。现在可以看，也可以存成 PDF；这一页关掉后就没有了。');
+    }
     piece.current = record;
-    showSong({ ...data, kept }, record.audio);
+    showSong({ ...pieceData(record), kept }, record.audio);
   }
   // The step a visitor may add to a whole piece: the model that listens hears its first half minute and names
   // the tempo, the meter and the key. One quick run of the day's. The notes stay the piano model's.
@@ -487,9 +509,7 @@ export default function Transcriber({ statsId }) {
     const answer = await waitFor(started.id, opening.rows.length, { every: 3000, limit: 5 * 60000, alive });
     if (!answer) return;
     job.current = '';
-    // The score is set anew on another grid: corrections made on the old one would land on the wrong notes.
-    try { for (const name of Object.keys(localStorage)) if (name.startsWith('note-for-note-edit:' + record.key + ':')) localStorage.removeItem(name); } catch { /* nothing kept */ }
-    await keepPiece({ ...record, sheet: pieceSheet(answer, opening.from) });
+    await keepPiece({ ...record, sheet: pieceSheet(answer, opening.from) }, true);
   });
 
   // The step a visitor may add to the piano model's result: the model that
@@ -603,6 +623,7 @@ export default function Transcriber({ statsId }) {
   function cancel() {
     run.current++;
     setBusy('');
+    pieceRun.current?.abort();   // a whole piano piece: the model stops computing
     const id = job.current, wasSong = busy === 'song';
     if (id && wasSong) dropWait(id);
     if (id) call('/cancel', { id }).catch(() => {}).then(() => { if (wasSong) forget(id); });
@@ -774,11 +795,14 @@ export default function Transcriber({ statsId }) {
           </> : !whole && <button type="button" className={styles.action} disabled={!track || working} onClick={transcribe}>
             {status || (track ? '开始扒谱' : '先放一段录音')}
           </button>}
-          {!whole && instrument === 'piano' && !local && long && <p className={styles.hint}>钢琴整首要在电脑上的 Chrome 或 Safari 里扒；这里一次扒 {MAX_SECONDS} 秒。</p>}
+          {!whole && instrument === 'piano' && !local && long && <p className={styles.hint}>{pianoFailed.current
+            ? '钢琴模型刚才没跑起来，所以现在只有通用的办法。刷新页面可以再试钢琴模型和整首。'
+            : `钢琴整首要在电脑上的 Chrome 或 Safari 里扒；这里一次扒 ${MAX_SECONDS} 秒。`}</p>}
           {whole && (songOpen || busy === 'song') && <button type="button" className={styles.action} disabled={!track || working || !songOpen} onClick={transcribeSong}>
             {status || (track ? '开始扒整首' : '先放一首歌')}
           </button>}
           {(busy === 'correcting' || busy === 'deep' || busy === 'song') && <button type="button" className={styles.cancel} onClick={cancel}>不等了</button>}
+          {busy === 'detecting' && pieceRunning && <button type="button" className={styles.cancel} onClick={cancel}>停下</button>}
         </div>
       </section>
 

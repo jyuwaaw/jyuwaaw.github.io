@@ -25,11 +25,13 @@ export async function pianoProvider() {
 
 // samples: mono Float32Array at PIANO_SAMPLE_RATE, `seconds` long.
 // onProgress(stage, done): 'download', 'start' or 'notes', and how far along from 0 to 1.
-// Resolves to { rows, pedal } as lib/transcribe-piano.mjs describes them.
-export function pianoNotes(samples, seconds, provider, onProgress = () => {}) {
+// Resolves to { rows, pedal } as lib/transcribe-piano.mjs describes them. `signal` stops the model where
+// it is: a whole piece can take a while on a slow graphics card, and the worker would go on computing.
+export function pianoNotes(samples, seconds, provider, onProgress = () => {}, signal) {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./piano.worker.js', import.meta.url), { type: 'module' });
     const end = () => worker.terminate();
+    signal?.addEventListener('abort', () => { end(); reject(new DOMException('stopped', 'AbortError')); }, { once: true });
     worker.onmessage = ({ data }) => {
       if (data.type === 'progress') onProgress(data.stage, data.done);
       else if (data.type === 'done') { end(); resolve(pianoRows(data.events, seconds)); }
