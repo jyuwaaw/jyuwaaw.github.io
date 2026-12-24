@@ -93,3 +93,5 @@
 .second:hover { border-color:var(--accent); color:var(--accent) }
 /* A notice that stands above the score instead of below it: the rule goes underneath. */
 .above { margin:0 0 22px; padding:0 0 20px; border-top:0; border-bottom:1px solid var(--border) }
+/* A way to ask again, inside a line of text. */
+.again { margin-left:.5em; padding:2px 10px; border:1px solid var(--border); border-radius:8px; background:transparent; color:inherit; font:inherit; cursor:pointer }
