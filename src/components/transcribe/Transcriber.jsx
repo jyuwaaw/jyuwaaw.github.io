@@ -38,7 +38,7 @@ const keptKey = () => { try { return localStorage.getItem(KEY_KEPT) || ''; } cat
 const forget = id => call('/song/forget', { id }).catch(() => {});
 // The wait that is kept is one record: it is dropped only by the run it is for, never under a newer one.
 const dropWait = async id => { const kept = await loadSong(PENDING).catch(() => null); if (kept?.job?.id === id) await dropSong(PENDING).catch(() => {}); };
-const SONGS_HERE = 'note-for-note-songs';   // set once this browser has kept a song, so that a visit knows to look
+const SONGS_HERE = 'note-for-note-songs';   // set once this browser has kept a song or a wait, so that a visit knows to look
 const songsHere = () => { try { return Boolean(localStorage.getItem(SONGS_HERE)); } catch { return false; } };
 const songName = run => 'my-' + run.started.toString(36);
 
@@ -103,11 +103,12 @@ async function begin(body, alive) {
 // Asks until the answer is there, or gives null once the visitor has given up.
 // One missed poll is not a failed transcription, so rate limits and network
 // blips get a few more tries.
-async function waitFor(id, count, { every, limit, alive, patient = false, ask = () => call('/result', { id, count }) }) {
+async function waitFor(id, count, { every, limit, alive, patient = false, soon = false, ask = () => call('/result', { id, count }) }) {
   const deadline = Date.now() + limit;
-  let misses = 0;
+  let misses = 0, first = soon;
   while (Date.now() < deadline) {
-    await sleep(every);
+    // `soon`: a run picked up again may long be finished, so the first question does not wait.
+    await sleep(first ? 300 : every); first = false;
     if (!alive()) return null;
     try {
       const data = await ask();
@@ -203,17 +204,19 @@ export default function Transcriber({ statsId }) {
     if (given || wanted !== null) setInstrument('song');
     listSongs().then(setMine, () => {});
     if (wanted && (DEMOS || wanted.startsWith('my-'))) openSong(wanted);
+    // A run that was being waited for when the page was closed is asked after again, however long ago that
+    // was: it is kept at OpenAI until it is collected, and collecting it needs no key. Only one older than
+    // OpenAI keeps it is let go.
+    if (api) loadSong(PENDING).then(pending => {
+      if (pending?.job && Date.now() - pending.job.started < SONG_KEPT) { setInstrument('song'); resumeSong(pending); }
+      else if (pending) { dropSong(PENDING).catch(() => {}); if (pending.job?.id) forget(pending.job.id); }
+    }, () => {});
     if (!key) return;
     setSongKey(key);
     if (!api) { if (given) setError('整首歌扒谱还没有接通。'); return; }
     call('/song/check', { key }).then(async () => {
       setSongOpen(true);
       try { localStorage.setItem(KEY_KEPT, key); } catch { /* the link still works each time it is opened */ }
-      // A run that was being waited for when the page was closed is asked after again, however long ago that
-      // was: it is kept at OpenAI until it is collected. Only one older than OpenAI keeps it is let go.
-      const pending = await loadSong(PENDING).catch(() => null);
-      if (pending?.job && Date.now() - pending.job.started < SONG_KEPT) { setInstrument('song'); resumeSong(pending); }
-      else if (pending) { dropSong(PENDING).catch(() => {}); if (pending.job?.id) forget(pending.job.id); }
     }, err => {
       if (err.status === 403) {
         // Not a key, or not one any more.
@@ -262,7 +265,7 @@ export default function Transcriber({ statsId }) {
     if (song?.key === key) { stop(); setSong(null); }
     const left = await listSongs().catch(() => []);
     setMine(left);
-    if (!left.length) { try { localStorage.removeItem(SONGS_HERE); } catch { /* nothing kept */ } }
+    if (!left.length && !(await loadSong(PENDING).catch(() => null))) { try { localStorage.removeItem(SONGS_HERE); } catch { /* nothing kept */ } }
   }
 
   const choose = useCallback(async files => {
@@ -467,7 +470,14 @@ export default function Transcriber({ statsId }) {
   const transcribeSong = () => work('uploading', async alive => {
     // A song still owed comes first: a new upload would take the place of its wait, and its run would be lost.
     const owed = await loadSong(PENDING).catch(() => null);
-    if (owed?.job) { await awaitSong(owed, alive); return; }
+    if (owed?.job && song?.key === songName(owed.job)) {
+      // It is on show already and could not be kept here: the visitor has it and now asks for another.
+      await dropWait(owed.job.id); forget(owed.job.id);
+    } else if (owed?.job) {
+      await awaitSong(owed, alive);
+      if (alive()) setError(now => now || '先取回了之前扒的那首。要扒刚选的这首，再点一次「开始扒整首」。');
+      return;
+    }
     const length = track.buffer.duration;
     if (length < SONG_MIN_SECONDS) throw new Error('这段不到半分钟，不像一整首歌。短的独奏请选上面的乐器来扒。');
     if (length > SONG_MAX_SECONDS) throw new Error(`这首有 ${clock(length)}，整首歌最长 ${SONG_MAX_SECONDS / 60} 分钟。`);
@@ -481,7 +491,8 @@ export default function Transcriber({ statsId }) {
     const pending = { key: PENDING, job: { id: started.id, seconds: samples.length / SONG_SAMPLE_RATE, title: track.name, started: Date.now() }, audio };
     // Where the browser keeps nothing (storage switched off), the wait lives only in this page.
     const loose = await saveSong(pending).then(() => false, () => true);
-    if (loose) setError('这个浏览器不让网页存东西：这首歌扒完之前别关这一页，关了就取不回来了。');
+    if (!loose) { try { localStorage.setItem(SONGS_HERE, '1'); } catch { /* the key still leads back to it */ } }
+    if (loose) setError('这个浏览器现在存不了东西（不让网页存，或者空间满了）：这首歌扒完之前别关这一页，关了就取不回来了。');
     await awaitSong({ ...pending, loose }, alive);
   });
   const resumeSong = pending => work('song', alive => awaitSong(pending, alive));
@@ -491,7 +502,7 @@ export default function Transcriber({ statsId }) {
     try {
       // The run is paid for once it starts, so a network that stays away is waited out until the deadline:
       // giving up early would put the start button back while the run goes on.
-      answer = await waitFor(run.id, 0, { every: 10000, limit: Math.max(60000, run.started + SONG_WAIT - Date.now()), alive, patient: true,
+      answer = await waitFor(run.id, 0, { every: 10000, limit: Math.max(60000, run.started + SONG_WAIT - Date.now()), alive, patient: true, soon: Date.now() - run.started > 30000,
         ask: () => call('/song/result', { id: run.id, seconds: run.seconds }) });
     } catch (err) {
       // A deadline passed ends nothing: the wait stays kept, and the next visit or the next press asks again.
@@ -526,8 +537,8 @@ export default function Transcriber({ statsId }) {
     } else if (loose) {
       // Nothing of it can be kept here and nothing could ask for it again: the run is let go.
       forget(run.id);
-      setError('这首没能存进这个浏览器（浏览器不让存）。现在可以看，也可以存成 PDF；这一页关掉后就没有了。');
-    } else setError('这首没能存进这个浏览器（空间不够）。现在可以看，也可以存成 PDF；刷新页面后会重新取一次结果。');
+      setError('这首没能存进这个浏览器。现在可以看，也可以存成 PDF；这一页关掉后就没有了。');
+    } else setError('这首没能存进这个浏览器（空间不够）。现在可以看，也可以存成 PDF。删掉一首存着的歌腾出空间，再刷新页面，它会重新取回来。');
     showSong({ ...data, kept }, audio);
   }
 
@@ -562,7 +573,8 @@ export default function Transcriber({ statsId }) {
   const deepTakes = (sent.current?.instrument || result?.instrument) === 'piano' ? '5–10 分钟' : '1–6 分钟';
   if (busy === 'deep') status = `精扒中… 已用 ${clock(waited)}（通常 ${deepTakes}）`;
   if (busy === 'uploading') status = '正在上传整首录音…';
-  if (busy === 'song') status = `在扒了… 已用 ${clock(waited)}（通常 5–20 分钟）`;
+  // A run from an earlier sitting is long finished or nearly: its age is not how long there is left to wait.
+  if (busy === 'song') status = waited * 1000 > SONG_WAIT ? '正在取回之前扒的那首…' : `在扒了… 已用 ${clock(waited)}（通常 5–20 分钟）`;
   const whole = instrument === 'song';
 
   return <section lang="zh-Hans" className={'wrap ' + styles.page}>
@@ -685,7 +697,7 @@ export default function Transcriber({ statsId }) {
           {!whole && <button type="button" className={styles.action} disabled={!track || working} onClick={transcribe}>
             {status || (track ? '开始扒谱' : '先放一段录音')}
           </button>}
-          {whole && songOpen && <button type="button" className={styles.action} disabled={!track || working} onClick={transcribeSong}>
+          {whole && (songOpen || busy === 'song') && <button type="button" className={styles.action} disabled={!track || working || !songOpen} onClick={transcribeSong}>
             {status || (track ? '开始扒整首' : '先放一首歌')}
           </button>}
           {(busy === 'correcting' || busy === 'deep' || busy === 'song') && <button type="button" className={styles.cancel} onClick={cancel}>不等了</button>}
