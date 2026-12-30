@@ -1,0 +1,26 @@
+name: Verify the Pages build on Linux Arm
+on:
+  push:
+    branches: [jyuwaaw/pages-build-check-39]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          PUBLIC_HOMESCREEN_API_URL: ${{ vars.HOMESCREEN_API_URL }}
+          PUBLIC_PHOTO_LIKES_API: ${{ vars.PHOTO_LIKES_API_URL }}
+      - run: test -f dist/juben/index.html
