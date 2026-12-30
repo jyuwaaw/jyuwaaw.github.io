@@ -1,3 +1,5 @@
+import { reserveJuben } from './juben-limits.mjs';
+import { juben } from './juben.mjs';
 import { IMAGE_URL_BUDGET, MAX_SCREENSHOTS, scoreDimensions } from '../../lib/homescreen-review.mjs';
 import { MAX_APPS, quadrant, readNames, returnDailySlot, takeDailySlot } from './quadrant.mjs';
 import { MAX_CANDIDATES, MAX_SECONDS } from '../../lib/transcribe.mjs';
@@ -80,14 +82,28 @@ export default {
     };
     const reply = (status, data) => Response.json(data, { status, headers });
     const path = new URL(request.url).pathname;
-    if (!['/review', '/quadrant', '/transcribe', '/transcribe/result', '/transcribe/cancel', '/transcribe/song', '/transcribe/song/result', '/transcribe/song/check', '/transcribe/song/forget'].includes(path)) return reply(404, { error: '接口不存在。' });
+    if (!['/review', '/juben', '/quadrant', '/transcribe', '/transcribe/result', '/transcribe/cancel', '/transcribe/song', '/transcribe/song/result', '/transcribe/song/check', '/transcribe/song/forget'].includes(path)) return reply(404, { error: '接口不存在。' });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (request.method !== 'POST') return reply(405, { error: '请使用 POST。' });
-    if (!env.OPENAI_API_KEY) return reply(503, { error: '点评服务还没有配置好。' });
+    if (!env.OPENAI_API_KEY) return reply(503, { error: path === '/juben' ? '生成服务未配置，现成图文仍可使用。' : '点评服务还没有配置好。' });
     // A whole song arrives as the recording itself; everything else is JSON.
     const wanted = path === '/transcribe/song' ? 'audio/wav' : 'application/json';
     if (!request.headers.get('content-type')?.startsWith(wanted)) return reply(415, { error: path === '/transcribe/song' ? '需要 WAV 录音。' : '需要 JSON。' });
     const visitor = transcribe.visitorNetwork(request.headers.get('CF-Connecting-IP') || 'local');
+    if (path === '/juben') {
+      try {
+        if (Number(request.headers.get('content-length')) > 4096) return reply(413, { error: '请求过长。' });
+        const { success } = await env.REVIEW_LIMIT.limit({ key: 'juben:' + visitor });
+        if (!success) return reply(429, { error: '请稍后再试。' });
+        const reserve = async kind => {
+          const now = new Date();
+          const name = await transcribe.visitorName(visitor, env.OPENAI_API_KEY, now);
+          return reserveJuben(env, kind, name, now);
+        };
+        const input = await transcribe.readBody(request, 4096);
+        return reply(...await juben(input, env, reserve));
+      } catch { return reply(502, { error: '生成服务暂时无法连接。' }); }
+    }
     // Whole songs, for the holders of a key (song.mjs). Off until a daily count and a key are set.
     if (path === '/transcribe/song/check') {
       try {

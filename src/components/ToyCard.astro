@@ -3,6 +3,7 @@
 import ToyStats from './ToyStats.jsx';
 import RoastPreview from './roast/RoastPreview.astro';
 import TranscribePreview from './transcribe/TranscribePreview.astro';
+import JubenPreview from './juben/JubenPreview.astro';
 import { toyStatsId } from '@/lib/toys.mjs';
 
 interface Props {
@@ -25,6 +26,7 @@ const Heading = `h${level}` as 'h2' | 'h3';
       <p>{toy.blurb}</p>
       <span class="toy-open">Open toy →{toy.language && <small lang="zh-Hans">{toy.language}</small>}</span>
     </div>
+    {toy.preview === 'juben' && <div class="toy-preview"><JubenPreview /></div>}
     {toy.preview === 'roast' && <div class="toy-preview"><RoastPreview /></div>}
     {toy.preview === 'transcribe' && <div class="toy-preview"><TranscribePreview /></div>}
   </a>

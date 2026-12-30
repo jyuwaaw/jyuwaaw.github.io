@@ -1,0 +1,32 @@
+---
+import { plays } from '../../../lib/juben.mjs';
+const book = plays[0];
+const { name, draft } = book.roles[0];
+const [opening, punchline] = draft.title.split('\n');
+---
+<div class="invitation" lang="zh-Hans" aria-hidden="true" style={`--gold:${book.color}`}>
+  <img src={`/juben/${book.id}.webp`} width="1080" height="1440" loading="lazy" alt="" />
+  <p>《{book.name}》 / 还缺{name}</p>
+  <strong>{opening}<br/><span>{punchline}</span></strong>
+  <small>{draft.quote}</small>
+</div>
+<style>
+  .invitation {
+    container-type: inline-size;
+    position: relative;
+    isolation: isolate;
+    aspect-ratio: 1.88;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 5% 7%;
+    color: #fff6df;
+    font-family: var(--display);
+  }
+  img { z-index:-1; position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 58%; }
+  p, span { color:var(--gold); }
+  p { font:500 3.1cqi/1.2 var(--sans); letter-spacing:.08em; }
+  strong { margin-block:4.8cqi; font-size:7cqi; line-height:1.2; }
+  small { white-space:pre-line; font-size:3.3cqi; line-height:1.5; }
+</style>

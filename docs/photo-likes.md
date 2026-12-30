@@ -12,6 +12,10 @@ The same Worker serves the toys on `/play/`. Each toy in `lib/toys.mjs` gets an 
 
 Views are a plain counter. Opening a toy's page sends `POST /views/<id>` once per browser tab session, and the Worker adds one to that toy's row for the current UTC day (table `views`: `item_id`, `day`, `count`). Nothing about the visitor is stored. The Play page and the home page only read totals with `POST /views/query`. Treat the number as a rough signal: it counts page opens, not people, and anyone can add to it up to the rate limit.
 
+On 入戏帖, expand the view count for today's views and a seven-day chart. Both view routes accept `daily: true` for one item, returning the last seven UTC days (including empty days) alongside the all-time total. The trend uses the same daily rows, with no new visitor fields or database migrations. A Worker update is required for the chart. Older versions still return the total.
+
+With no likes URL configured, the Astro dev server counts 入戏帖 views in memory on localhost. Restarting the development server clears these local counts. The offline file makes no requests.
+
 To see the trend by day:
 
 ```sh

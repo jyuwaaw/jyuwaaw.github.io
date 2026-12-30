@@ -1,3 +1,5 @@
+import { viewWeek } from './week.mjs';
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 async function digest(value, secret) {
@@ -55,15 +57,22 @@ export function createLikesWorker(catalog) {
         let body;
         try { body = await readBody(request); } catch { return reply({ error: 'Invalid request' }, 400); }
         const validIds = ids => Array.isArray(ids) && ids.length >= 1 && ids.length <= 80 && ids.every(id => typeof id === 'string' && /^[a-f0-9]{32}$/.test(id));
-        if (viewId) {
-          if (!known.has(viewId)) return reply({ error: 'Unknown item' }, 404);
-          // Counts are per item per UTC day; nothing about the visitor is stored.
+        // A single-item request can opt in to the trend without another round trip.
+        const daily = body?.daily === true;
+        if (viewId || (daily && viewsQuery && validIds(body.ids) && body.ids.length === 1)) {
+          const id = viewId || body.ids[0];
+          if (!known.has(id)) return viewId ? reply({ error: 'Unknown item' }, 404) : reply({ views: { [id]: null } });
           const day = new Date().toISOString().slice(0, 10);
-          const results = await env.DB.batch([
-            env.DB.prepare('INSERT INTO views (item_id, day, count) VALUES (?, ?, 1) ON CONFLICT(item_id, day) DO UPDATE SET count = count + 1').bind(viewId, day),
-            env.DB.prepare('SELECT COALESCE(SUM(count), 0) AS views FROM views WHERE item_id = ?').bind(viewId),
-          ]);
-          return reply({ views: results[1].results[0].views });
+          const queries = [];
+          if (viewId) queries.push(env.DB.prepare('INSERT INTO views (item_id, day, count) VALUES (?, ?, 1) ON CONFLICT(item_id, day) DO UPDATE SET count = count + 1').bind(id, day));
+          queries.push(env.DB.prepare('SELECT COALESCE(SUM(count), 0) AS views FROM views WHERE item_id = ?').bind(id));
+          if (daily) queries.push(env.DB.prepare("SELECT day, count FROM views WHERE item_id = ? AND day BETWEEN date(?, '-6 days') AND ?").bind(id, day, day));
+          const results = await env.DB.batch(queries);
+          const total = results[viewId ? 1 : 0].results[0].views;
+          return reply({
+            views: viewId ? total : { [id]: total },
+            ...(daily && { daily: viewWeek(day, results.at(-1).results) }),
+          });
         }
         if (viewsQuery) {
           if (!body || !validIds(body.ids)) return reply({ error: 'Invalid items' }, 400);

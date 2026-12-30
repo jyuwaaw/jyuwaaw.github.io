@@ -1,0 +1,15 @@
+---
+import { toyStatsId } from '../../../lib/toys.mjs';
+import { plays } from '../../../lib/juben.mjs';
+import { jubenTitle, catalogue } from '../../../lib/juben-flow.mjs';
+import { variants } from '../../../lib/juben-lines.mjs';
+import { creativeNotes } from '../../../lib/juben-payload.mjs';
+import { references } from '../../../lib/juben-references.mjs';
+import Base from '../../layouts/Base.astro';
+import Studio from '../../components/juben/Studio.jsx';
+
+const books = catalogue(plays);
+---
+<Base title={jubenTitle} lang="zh-Hans" description="选好剧本，勾选还缺的角色，一键做拼车海报，写一段能发微信群的小作文。" shareImage="/juben/green.webp">
+  <Studio client:load statsId={toyStatsId('juben')} books={books} firstNotes={creativeNotes(plays[0])} firstSources={references[books[0].id]} example={variants(books[0].id,books[0].roles[0],plays[0].roles[0].draft)} />
+</Base>

@@ -4,6 +4,10 @@
   "compatibility_date": "2026-06-01",
   "vars": {
     "ALLOWED_ORIGINS": "https://jyuwaaw.github.io",
+    "JUBEN_TEXT_LIMIT": "30",
+    "JUBEN_IMAGE_LIMIT": "30",
+    "JUBEN_IMAGE_VISITOR_LIMIT": "10",
+    "JUBEN_TEXT_VISITOR_LIMIT": "10",
     "OPENAI_MODEL": "gpt-5.4-mini",
     // Roast My Homescreen: reviews a day, for everybody. A share card made with masks is a second
     // review. What one review costs has not been measured.
