@@ -6,7 +6,7 @@ const [opening, punchline] = draft.title.split('\n');
 ---
 <div class="invitation" lang="zh-Hans" aria-hidden="true" style={`--gold:${book.color}`}>
   <img src={`/juben/${book.id}.webp`} width="1080" height="1440" loading="lazy" alt="" />
-  <p>《{book.name}》 / 还缺{name}</p>
+  <p>《{book.name}》<i></i>还缺{name}</p>
   <strong>{opening}<br/><span>{punchline}</span></strong>
   <small>{draft.quote}</small>
 </div>
@@ -20,13 +20,18 @@ const [opening, punchline] = draft.title.split('\n');
     flex-direction: column;
     justify-content: center;
     align-items: flex-start;
-    padding: 5% 7%;
+    padding: 4% 7%;
     color: #fff6df;
     font-family: var(--display);
   }
+  .invitation::after {
+    content:""; position:absolute; inset:3cqi;
+    border:1px solid color-mix(in srgb,var(--gold) 52%,transparent);
+  }
   img { z-index:-1; position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 58%; }
   p, span { color:var(--gold); }
-  p { font:500 3.1cqi/1.2 var(--sans); letter-spacing:.08em; }
-  strong { margin-block:4.8cqi; font-size:7cqi; line-height:1.2; }
+  p { display:flex; align-items:center; gap:1.8cqi; margin-left:-1.4cqi; font:500 3.3cqi/1.2 var(--sans); letter-spacing:.05em; }
+  i { width:8cqi; height:1px; background:currentColor; opacity:.7; }
+  strong { margin-block:3.7cqi; font-size:6.9cqi; line-height:1.2; }
   small { white-space:pre-line; font-size:3.3cqi; line-height:1.5; }
 </style>

@@ -70,6 +70,7 @@ function Picker({ label, value, placeholder, items, onChange, onPick, field, max
   return <div className="jb-field">
     <div className="jb-field-heading"><label htmlFor={id}>{label}</label>{children}</div>
     <div className="jb-combo">
+      <Icon type={allowMultiple ? 'cast' : 'script'} size={20}/>
       <input id={id} value={composition ?? value} ref={field} placeholder={placeholder} maxLength={maxLength}
         enterKeyHint={onNext ? 'next' : 'done'}
         role="combobox" autoComplete="off" aria-autocomplete="list" aria-expanded={expanded}
@@ -174,7 +175,10 @@ export default function CastingForm({ books, form, cast, change, proceed, warnin
     e.preventDefault();
     submit(e.nativeEvent.submitter?.value || returning || 'copy');
   }}>
-    <h1>{returning ? '拼车信息' : jubenTitle}</h1>
+    <h1 className={returning ? undefined : 'jb-title'}>
+      {returning ? '拼车信息' : jubenTitle}
+      {!returning && <span className="jb-seal" aria-hidden="true">邀</span>}
+    </h1>
     <fieldset disabled={busy}>
     <Picker field={title} label="剧本名" placeholder={manualBook?"输入自定义剧本名":"搜索或自定义剧本"} fixed={manualBook} custom="自定义剧本" maxLength={30} value={form.title}
       items={(query, limit) => suggestions(books, query, limit)} error={error === 'title' && '先填一下剧本名'}
@@ -252,7 +256,7 @@ export default function CastingForm({ books, form, cast, change, proceed, warnin
         <button className="jb-btn jb-primary" value={returning} disabled={loading}>{busy ? '正在创作…' : (search ? '重新生成' : '更新') + (returning === 'copy' ? '文案' : '海报')} <Icon type="arrow"/></button>
         <button className="jb-btn" type="button" onClick={cancel}>取消</button>
       </> : <>
-        <button className="jb-btn jb-primary" value="copy" disabled={loading}>{busy ? '正在创作…' : search && !hint.trim() ? '查资料写文案' : simple ? '自己写文案' : '写拼车文案'} <Icon type="arrow"/></button>
+        <button className="jb-btn jb-primary" value="copy" disabled={loading}><Icon type="nib" size={18}/>{busy ? '正在创作…' : search && !hint.trim() ? '查资料写文案' : simple ? '自己写文案' : '写拼车文案'}</button>
         <button className="jb-btn" value="poster" disabled={loading}><Icon type="image"/>{search && !hint.trim() ? '查资料做海报' : '直接做海报'}</button>
       </>}
     </div>

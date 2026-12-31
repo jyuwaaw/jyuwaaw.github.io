@@ -25,6 +25,7 @@ for (const prefix of ['', 'thumbs/']) {
 
 const bundle = await build({
   absWorkingDir:root, bundle:true, write:false, platform:'browser', format:'iife',
+  loader:{'.woff2':'dataurl','.webp':'dataurl'},
   minify:true, jsx:'automatic', target:'es2022', charset:'utf8', outdir:'out',
   define:{
     'import.meta.env.DEV':'false',
@@ -66,13 +67,14 @@ const bundle = await build({
 });
 const source = ext=>bundle.outputFiles.find(file=>file.path.endsWith(ext)).text;
 const globalCSS = await readFile(resolve(root,'src/styles/global.css'),'utf8');
+const fontLicense = await readFile(resolve(root,'public/juben/OFL-MaShanZheng.txt'),'utf8');
 const base = globalCSS.slice(0,globalCSS.indexOf('.site-header{'));
 const app = source('.js').replace(/<\/script/gi,'<\\/script');
 const payload = JSON.stringify({books,data,art}).replace(/</g,'\\u003c');
 const html = `<!doctype html>
 <html lang="zh-Hans"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; font-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer"><title>${jubenTitle} · 离线版</title>
 <style>${base}
 :root{--font-source-sans:system-ui;--font-cormorant:Georgia}
@@ -82,6 +84,7 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:12px 18px 20p
 </style></head>
 <body><main id="app"><noscript>请用浏览器打开并启用 JavaScript。</noscript></main>
 <footer>离线版 · ${books.length} 个剧本</footer>
+<script type="text/plain" id="ma-shan-zheng-license">${fontLicense}</script>
 <script type="application/json" id="library">${payload}</script>
 <script>${app}</script></body></html>`;
 await mkdir(dirname(output),{recursive:true});

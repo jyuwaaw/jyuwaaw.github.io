@@ -18,9 +18,9 @@ export default function Poster({ canvas, src, book, draft, line, frame, onReady,
 
   useEffect(() => {
     const drawable = ready && (!src || (image.current.complete && image.current.naturalWidth));
-    if (drawable) paint(canvas.current, image.current, book, draft, line);
+    if (drawable) paint(canvas.current, image.current, book, draft);
     onReady(drawable ? frame : null);
-  }, [canvas, ready, book, draft, line, frame, onReady, src]);
+  }, [canvas, ready, book, draft, frame, onReady, src]);
 
   return <figure className="jb-poster">
     <div className="jb-print" aria-busy={!ready && !failed}>

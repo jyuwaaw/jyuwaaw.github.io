@@ -317,46 +317,46 @@ export default function Studio({ statsId, books, example, firstSources, firstNot
       <p>{line}</p>
     </header>}
 
-    {searching || invalidCast || (!book && !complete) || unavailable && !draft ? <aside className="jb-wait">
-      <h2>{name && <>《{name}》<br/></>}{group ? '缺 '+cast.count+' 人 · ' : ''}{castLabel(cast)}</h2>
-      {busy && <p role="status">{hint.trim() ? '正在创作…' : '正在查找角色资料…'}</p>}
-    </aside> : <Poster canvas={canvas} src={src} book={poster} draft={posterDraft} line={line} frame={frame} onReady={setReady} expand={!busy && ready===frame ? expand : null}>
-      {start && (!complete ? <>
-        {empty && <button className="jb-pager" aria-label="上一个示例"
-          onClick={() => setSample((sample + books.length - 1) % books.length)}><Icon type="prev"/></button>}
-        {empty || selected ? <button className="jb-sample" onClick={() => {
-          change({title:name,role:names,time,place});
-          window.scrollTo({top:0,behavior:'instant'});
-        }}>
-          <span>示例 · {name} / {role}</span><strong>填入</strong>
-        </button> : <span>示例 · {name} / {role}</span>}
-        {empty && <button className="jb-pager" aria-label="下一个示例"
-          onClick={() => setSample((sample + 1) % books.length)}><Icon type="next"/></button>}
-      </> : images.length>1 ? <>
-        <button className="jb-pager" aria-label="上一张底图" disabled={busy}
-          onClick={()=>pick((activeImage+images.length-1)%images.length)}><Icon type="prev"/></button>
-        <span className="jb-art-label" aria-live="polite">选底图 · {picture.label}　{activeImage+1}/{images.length}</span>
-        <button className="jb-pager" aria-label="下一张底图" disabled={busy}
-          onClick={()=>pick((activeImage+1)%images.length)}><Icon type="next"/></button>
-      </> : <span>海报预览</span>)}
-      {story && <button className="jb-link" disabled={busy} onClick={() => go('poster')}>编辑海报 <Icon type="arrow"/></button>}
-    </Poster>}
+    {!start && draft && <div className="jb-content">
+      {story ? <Story draft={draft} edit={edit} line={line} busy={busy} {...voicePicker}>
+        <Remix kind="text" busy={busy} generate={generate} label={preference}
+          saved={current} update={revise} draft={draft} online={!!api && !simple}/>
+      </Story> : <>
+        <Remix kind="poster" busy={busy} generate={generate} label={preference}
+          saved={lettering} inherited={current.applied} update={revisePoster} draft={posterDraft} online={!!api && !simple}/>
+        <PosterEditor draft={posterDraft} edit={editPoster} busy={busy} images={images} selected={activeImage}
+          pick={pick} upload={upload} {...voicePicker} role={mark}/>
+      </>}
+      {!simple && (story || custom) && <References key={key} book={book} cast={cast}
+        custom={custom} hint={hint} notes={notes || firstNotes} references={custom?.sources || references || firstSources || []}/>}
+    </div>}
 
-    {!start && draft && <>
-      <div className="jb-content">
-        {story ? <Story draft={draft} edit={edit} line={line} busy={busy} {...voicePicker}>
-          <Remix kind="text" busy={busy} generate={generate} label={preference}
-            saved={current} update={revise} draft={draft} online={!!api && !simple}/>
-        </Story> : <>
-          <Remix kind="poster" busy={busy} generate={generate} label={preference}
-            saved={lettering} inherited={current.applied} update={revisePoster} draft={posterDraft} online={!!api && !simple}/>
-          <PosterEditor draft={posterDraft} edit={editPoster} busy={busy} images={images} selected={activeImage}
-            pick={pick} upload={upload} {...voicePicker} role={mark}/>
-        </>}
-        {!simple && (story || custom) && <References key={key} book={book} cast={cast}
-          custom={custom} hint={hint} notes={notes || firstNotes} references={custom?.sources || references || firstSources || []}/>}
-      </div>
-      <div className="jb-actions jb-output">
+    <div className="jb-proof">
+      {searching || invalidCast || (!book && !complete) || unavailable && !draft ? <aside className="jb-wait">
+        {src && <img src={src} alt="" width="1080" height="1440"/>}
+        <h2>{name && <>《{name}》<br/></>}{group ? '缺 '+cast.count+' 人 · ' : ''}{castLabel(cast)}</h2>
+        {busy && <p role="status">{hint.trim() ? '正在创作…' : '正在查找角色资料…'}</p>}
+      </aside> : <Poster canvas={canvas} src={src} book={poster} draft={posterDraft} line={line} frame={frame} onReady={setReady} expand={!busy && ready===frame ? expand : null}>
+        {start && (!complete ? <>
+          {empty && <button className="jb-pager" aria-label="上一个示例"
+            onClick={() => setSample((sample + books.length - 1) % books.length)}><Icon type="prev"/></button>}
+          {empty || selected ? <button className="jb-sample" onClick={() => {
+            change({title:name,role:names,time,place});
+            window.scrollTo({top:0,behavior:'instant'});
+          }}>
+            <span>示例 · {name} / {role}</span><strong>填入</strong>
+          </button> : <span>示例 · {name} / {role}</span>}
+          {empty && <button className="jb-pager" aria-label="下一个示例"
+            onClick={() => setSample((sample + 1) % books.length)}><Icon type="next"/></button>}
+        </> : images.length>1 ? <>
+          <button className="jb-pager" aria-label="上一张底图" disabled={busy}
+            onClick={()=>pick((activeImage+images.length-1)%images.length)}><Icon type="prev"/></button>
+          <span className="jb-art-label" aria-live="polite">选底图 · {picture.label}　{activeImage+1}/{images.length}</span>
+          <button className="jb-pager" aria-label="下一张底图" disabled={busy}
+            onClick={()=>pick((activeImage+1)%images.length)}><Icon type="next"/></button>
+        </> : <span>海报预览</span>)}
+      </Poster>}
+      {!start && draft && <div className="jb-actions jb-output">
         {story ? <>
           <button className="jb-btn jb-primary" onClick={copy}><Icon type="copy"/>复制文案</button>
           <button className="jb-btn" onClick={() => go('poster')} disabled={busy}>做成海报 <Icon type="arrow"/></button>
@@ -364,8 +364,8 @@ export default function Studio({ statsId, books, example, firstSources, firstNot
           <SavePoster canvas={canvas} expand={expand} filename={posterName(name,cast)} text={text} ready={!busy && ready === frame} tell={tell}/>
           <button className="jb-btn" disabled={busy} onClick={() => go('copy')}>查看文案 <Icon type="arrow"/></button>
         </>}
-      </div>
-    </>}
+      </div>}
+    </div>
     {viewsEndpoint && <ToyStats statsId={statsId} title={jubenTitle} countVisit viewsEndpoint={viewsEndpoint} trend={ViewTrend}
       viewsLabel="{n} 次浏览" likeLabel={likeLabelZh(jubenTitle)} className="jb-stats"/>}
     {largeImage && <LargePoster src={largeImage} close={()=>setLargeImage('')}/>}
