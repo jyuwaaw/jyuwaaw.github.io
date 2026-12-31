@@ -61,7 +61,7 @@ function KeywordAction({ kind, value, change, busy, generate }) {
     });
   }}>
     <div className="jb-keyword">
-      <input ref={input} value={value} aria-label={label} placeholder={label}
+      <input ref={input} value={value} aria-label={label} placeholder={art ? '自定义画面' : label}
         maxLength={max} disabled={busy} onFocus={()=>setOpen(true)} onClick={()=>setOpen(true)}
         onChange={e=>change(e.target.value)}/>
       <button aria-label={label+'推荐'} aria-expanded={open} disabled={busy} onClick={()=>setOpen(!open)}>
