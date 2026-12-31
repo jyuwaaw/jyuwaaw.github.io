@@ -4,7 +4,8 @@ import ToyStats, { likeLabelZh } from '../ToyStats.jsx';
 import { papers, visualChoices } from '../../../lib/juben-art.mjs';
 import { artwork, readBook } from './resources.mjs';
 import CastingForm from './CastingForm.jsx';
-import { Story, PosterEditor, Remix, References } from './Draft.jsx';
+import { editorFor, applyEdit } from '../../../lib/juben-editor.mjs';
+import { Writing, Artwork, References } from './Draft.jsx';
 import Icon from './Icon.jsx';
 import ViewTrend from './ViewTrend.jsx';
 import Poster, { LargePoster, SavePoster } from './Poster.jsx';
@@ -62,7 +63,7 @@ export default function Studio({ statsId, books, example, firstSources, firstNot
   const canvas = useRef(null);
 
   const selected = matchPlay(books, form.title);
-  const empty = !form.title.trim() && !form.role.trim();
+  const empty = !returnTo && !form.title.trim() && !form.role.trim();
   const complete = !!cleanTitle(form.title);
   const book = selected || (empty ? books[sample] : undefined);
   const selection = useMemo(()=>resolveCast(selected,form.role),[selected,form.role]);
@@ -88,25 +89,20 @@ export default function Studio({ statsId, books, example, firstSources, firstNot
   const custom = saved.lookup;
   const searching = complete && !chosen && !custom && !invalidCast && !simple;
   const choices = simple ? plain : custom?.drafts || original || [];
-  const tone = saved.tone || 0;
-  const versions = saved.versions || {};
-  const current = versions[tone] || {};
-  const draft = current.draft || choices[tone];
-  const lettering = current.lettering || {};
-  const posterDraft = lettering.draft || draft;
-  const voicePicker = {tone, choices:choices.map((item,i) =>
-    (stage==='poster' && versions[i]?.lettering?.draft) || versions[i]?.draft || item), select:tone => update({tone})};
+  const copyEditor = editorFor(saved,'copy',choices);
+  const posterEditor = editorFor(saved,'poster',choices);
+  const draft = copyEditor.draft;
+  const posterDraft = posterEditor.draft;
+  const online = !!api && !simple;
   const baseImages = book ? visualChoices(book.id, role, group ? cast : null) : custom || simple ? papers : [];
   const uploaded = uploads.current.get(name);
   const images = [...baseImages,...(saved.generated || []),...(uploaded ? [uploaded] : [])];
-  const activeImage = Math.max(0, images.findIndex(item=>item.file === (saved.picture || preferred[name] || draft?.visual)));
+  const activeImage = Math.max(0, images.findIndex(item=>item.file === (saved.picture || preferred[name] || choices[posterEditor.tone]?.visual)));
   const picture = images[activeImage];
   const src = picture?.src || (picture && !picture.paper ? artwork(picture.file) : null);
   const paper = picture?.paper;
   const titleWidth = picture?.titleWidth;
   const color = paper?.[2] || book?.color || '#e9c183';
-  const persona = book?.moods?.[book.roles.indexOf(role)];
-  const preference = group ? '多人群像' : book?.seatsOnly ? '组队推理' : persona && role!=='待分角' ? '按人设 · '+persona : '按剧本氛围';
   const time = empty && !form.time && !form.place ? '1.3 周日' : form.time;
   const place = empty && !form.time && !form.place ? '528sj' : form.place;
   const mark = group ? '缺 '+cast.count+' 人' : role;
@@ -142,19 +138,9 @@ export default function Studio({ statsId, books, example, firstSources, firstNot
   function update(values) {
     setEntries(prev => ({...prev, [key]:{...prev[key],...values}}));
   }
-  function revise(values) {
-    update({versions:{...versions,[tone]:{...current,...values}}});
-  }
-  function revisePoster(values) {
-    revise({lettering:{...lettering,...values}});
-  }
-  function edit(values) {
-    if (lettering.draft && 'title' in values) return revisePoster({draft:{...posterDraft,...values}});
-    revise({draft:{...draft,...values}});
-  }
-  function editPoster(values) {
-    if (lettering.draft) revisePoster({draft:{...posterDraft,...values}});
-    else edit(values);
+  function dispatch(side,action) {
+    const editor = side==='copy' ? copyEditor : posterEditor;
+    setEntries(prev=>({...prev,[key]:applyEdit(prev[key],side,editor,action)}));
   }
   function show(step) {
     setLargeImage('');
@@ -168,10 +154,18 @@ export default function Studio({ statsId, books, example, firstSources, firstNot
     });
   }
 
-  // Back from the poster goes to the actual previous step, including when the
-  // user skipped the copy view. Keep names, places and drafts out of the URL.
+  // Both editors share one history entry. Back returns to the form, and
+  // cancelling a form change restores the last active tab.
   function go(next, overrides = {}) {
     if (busy) return;
+    if (next===stage) return;
+    if (stage!=='start' && next!=='start') {
+      const step = {stage:next,form,returnTo:null};
+      const id = history.state?.jubenStep;
+      if (steps.current.has(id)) steps.current.set(id,step);
+      show(step);
+      return;
+    }
     const previous = { stage, form, returnTo };
     const step = {
       stage:next,
@@ -201,6 +195,13 @@ export default function Studio({ statsId, books, example, firstSources, firstNot
 
   function expand() {
     if (!busy && ready === frame && canvas.current) setLargeImage(canvas.current.toDataURL('image/png'));
+  }
+
+  function revealPoster() {
+    // On phones the preview sits above the controls. Desktop already pins it.
+    if (stage==='poster' && window.matchMedia('(max-width:800px)').matches) {
+      canvas.current?.scrollIntoView({block:'nearest'});
+    }
   }
 
   async function copy() {
@@ -247,6 +248,7 @@ export default function Studio({ statsId, books, example, firstSources, firstNot
       uploads.current.set(name,item);
       setPreferred(previous=>({...previous,[name]:item.file}));
       update({picture:item.file});
+      revealPoster();
     } catch {
       URL.revokeObjectURL(src);
       tell('这张图片打不开，换一张试试。');
@@ -269,20 +271,19 @@ export default function Studio({ statsId, books, example, firstSources, firstNot
     try {
       const profile = custom ? {profile:custom.profile} :
         {play:book.id,...(group ? {group:cast} : {role})};
-      if (kind === 'image' || kind === 'poster') {
-        const scene = {...profile,setting:draft.setting,visual:picture?.src ? picture.visual : picture?.file};
-        if (kind === 'image') await redraw(scene);
-        else {
-          const keywords = (lettering.keywords ?? current.applied ?? '').trim();
-          const result = await request({...scene,kind,style:tone,...(keywords && {keywords})});
-          revisePoster({draft:result.draft,previous:lettering.draft,applied:keywords,previousStyle:lettering.applied});
-        }
+      const visual = picture?.src ? picture.visual : picture?.file;
+      if (kind==='image') {
+        const imageKeywords = saved.imageKeywords?.trim();
+        await redraw({...profile,visual,...(imageKeywords && {imageKeywords})});
       } else {
-        const keywords = (current.keywords || '').trim();
-        const result = await request({...profile,kind,style:tone,...(keywords && {keywords})});
-        revise({draft:{...result.draft,setting:result.setting},previous:draft,applied:keywords,previousStyle:current.applied,
-          previousLettering:current.lettering,lettering:null});
+        const poster = kind==='poster';
+        const editor = poster ? posterEditor : copyEditor;
+        const keywords = editor.keywords.trim();
+        const result = await request({...profile,kind,style:editor.tone,
+          ...(poster && {visual}),...(keywords && {keywords})});
+        dispatch(poster?'poster':'copy',{type:'generate',draft:result.draft});
       }
+      revealPoster();
       tell(kind === 'image' ? '已更新底图' : kind === 'poster' ? '已更新海报文字' : '已更新文案');
     } catch (e) { tell(e.name === 'Error' ? e.message : '暂时无法生成，原稿已保留。'); }
     finally { setBusy(false); }
@@ -291,13 +292,14 @@ export default function Studio({ statsId, books, example, firstSources, firstNot
   async function proceed(next) {
     if (!searching) return go(next);
     if (!api || busy) return;
-    setBusy(true);
+    setBusy(next);
     setProblem('');
     try {
       const lookup = await request({kind:'discover', title:name, ...(group ? {group:cast} : {role}), hint:hint.trim()});
       update({lookup});
       go(next);
       if (next === 'poster' && !book) {
+        setBusy('image');
         try { await redraw({profile:lookup.profile}); }
         catch (e) { tell((e.name==='Error'?e.message:'专属底图未生成。')+'已保留文案和文字海报。'); }
       }
@@ -308,64 +310,71 @@ export default function Studio({ statsId, books, example, firstSources, firstNot
 
   return <section className={'jb wrap jb-page-' + stage}>
     {start ? <CastingForm books={books} form={form} cast={selection} change={change} proceed={proceed}
-      warning={warning || problem} search={searching} online={!!api} simple={simple} startBlank={()=>go('poster',{simple:true})} hasProfile={!!custom} busy={busy}
-      returning={returnTo?.form.title === name && complete ? returnTo.stage : null}
+      warning={warning || problem} search={searching} online={!!api} simple={simple} startBlank={()=>go(returnTo?.stage || 'poster',{simple:true})} hasProfile={!!custom} busy={busy}
+      returning={returnTo?.stage}
       cancel={() => window.history.back()} loading={invalidCast || (searching ? !api : complete && !draft)}/>
     : <header className="jb-result">
-      <button className="jb-link" onClick={() => go('start')} disabled={busy}><Icon type="back"/>改拼车信息</button>
-      <h1 tabIndex={-1} ref={heading}>{story ? '拼车文案' : '拼车海报'}</h1>
-      <p>{line}</p>
+      <h1 className="sr-only">{jubenTitle}</h1>
+      <div className="jb-event">
+        <button className="jb-link" onClick={()=>go('start')} disabled={busy}><Icon type="back"/>改拼车信息</button>
+        <p>{line}</p>
+      </div>
+      <div role="tablist" aria-label="拼车内容" className="jb-tabs" onKeyDown={e=>{
+        const next = {ArrowLeft:story?'poster':'copy', ArrowRight:story?'poster':'copy', Home:'copy', End:'poster'}[e.key];
+        if (next) { e.preventDefault(); go(next); }
+      }}>
+        {['copy','poster'].map(side=><button key={side} role="tab" id={'jb-tab-'+side}
+          aria-selected={stage===side} aria-controls="jb-panel" disabled={busy}
+          tabIndex={stage===side?0:-1} ref={stage===side?heading:null} onClick={()=>go(side)}>
+          {side==='copy'?'拼车文案':'拼车海报'}
+        </button>)}
+      </div>
     </header>}
 
-    {searching || invalidCast || (!book && !complete) || unavailable && !draft ? <aside className="jb-wait">
-      <h2>{name && <>《{name}》<br/></>}{group ? '缺 '+cast.count+' 人 · ' : ''}{castLabel(cast)}</h2>
-      {busy && <p role="status">{hint.trim() ? '正在创作…' : '正在查找角色资料…'}</p>}
-    </aside> : <Poster canvas={canvas} src={src} book={poster} draft={posterDraft} line={line} frame={frame} onReady={setReady} expand={!busy && ready===frame ? expand : null}>
-      {start && (!complete ? <>
-        {empty && <button className="jb-pager" aria-label="上一个示例"
-          onClick={() => setSample((sample + books.length - 1) % books.length)}><Icon type="prev"/></button>}
-        {empty || selected ? <button className="jb-sample" onClick={() => {
-          change({title:name,role:names,time,place});
-          window.scrollTo({top:0,behavior:'instant'});
-        }}>
-          <span>示例 · {name} / {role}</span><strong>填入</strong>
-        </button> : <span>示例 · {name} / {role}</span>}
-        {empty && <button className="jb-pager" aria-label="下一个示例"
-          onClick={() => setSample((sample + 1) % books.length)}><Icon type="next"/></button>}
-      </> : images.length>1 ? <>
-        <button className="jb-pager" aria-label="上一张底图" disabled={busy}
-          onClick={()=>pick((activeImage+images.length-1)%images.length)}><Icon type="prev"/></button>
-        <span className="jb-art-label" aria-live="polite">选底图 · {picture.label}　{activeImage+1}/{images.length}</span>
-        <button className="jb-pager" aria-label="下一张底图" disabled={busy}
-          onClick={()=>pick((activeImage+1)%images.length)}><Icon type="next"/></button>
-      </> : <span>海报预览</span>)}
-      {story && <button className="jb-link" disabled={busy} onClick={() => go('poster')}>编辑海报 <Icon type="arrow"/></button>}
-    </Poster>}
+    {!start && draft && <div className="jb-content" role="tabpanel" id="jb-panel"
+      aria-labelledby={'jb-tab-'+stage}>
+      {story && <div className="jb-actions jb-output">
+        <button className="jb-btn jb-primary" onClick={copy} disabled={busy}><Icon type="copy"/>复制文案</button>
+      </div>}
+      <Writing key={stage+key} editor={story?copyEditor:posterEditor} poster={!story} line={line}
+        dispatch={action=>dispatch(stage,action)} online={online} busy={busy} generate={generate} onDone={revealPoster}
+        useTitle={title=>{dispatch('poster',{type:'edit',fields:{title}}); tell('已设为海报标题');}}/>
+      {!story && <Artwork images={images} selected={activeImage} pick={pick} role={mark} upload={upload}
+        keywords={saved.imageKeywords || ''} change={imageKeywords=>update({imageKeywords})}
+        busy={busy} online={online} generate={generate}/>}
+      {!simple && (story || custom) && <References key={key} book={book} cast={cast}
+        custom={custom} hint={hint} notes={notes || firstNotes} references={custom?.sources || references || firstSources || []}/>}
+    </div>}
 
-    {!start && draft && <>
-      <div className="jb-content">
-        {story ? <Story draft={draft} edit={edit} line={line} busy={busy} {...voicePicker}>
-          <Remix kind="text" busy={busy} generate={generate} label={preference}
-            saved={current} update={revise} draft={draft} online={!!api && !simple}/>
-        </Story> : <>
-          <Remix kind="poster" busy={busy} generate={generate} label={preference}
-            saved={lettering} inherited={current.applied} update={revisePoster} draft={posterDraft} online={!!api && !simple}/>
-          <PosterEditor draft={posterDraft} edit={editPoster} busy={busy} images={images} selected={activeImage}
-            pick={pick} upload={upload} {...voicePicker} role={mark}/>
-        </>}
-        {!simple && (story || custom) && <References key={key} book={book} cast={cast}
-          custom={custom} hint={hint} notes={notes || firstNotes} references={custom?.sources || references || firstSources || []}/>}
-      </div>
-      <div className="jb-actions jb-output">
-        {story ? <>
-          <button className="jb-btn jb-primary" onClick={copy}><Icon type="copy"/>复制文案</button>
-          <button className="jb-btn" onClick={() => go('poster')} disabled={busy}>做成海报 <Icon type="arrow"/></button>
-        </> : <>
-          <SavePoster canvas={canvas} expand={expand} filename={posterName(name,cast)} text={text} ready={!busy && ready === frame} tell={tell}/>
-          <button className="jb-btn" disabled={busy} onClick={() => go('copy')}>查看文案 <Icon type="arrow"/></button>
-        </>}
-      </div>
-    </>}
+    <div className="jb-proof">
+      {searching || invalidCast || (!book && !complete) || unavailable && !draft ? <aside className="jb-wait">
+        {src && <img src={src} alt="" width="1080" height="1440"/>}
+        <h2>{name && <>《{name}》<br/></>}{group ? '缺 '+cast.count+' 人 · ' : ''}{castLabel(cast)}</h2>
+        {busy && <p role="status">{hint.trim() ? '正在创作…' : '正在查找角色资料…'}</p>}
+      </aside> : <Poster canvas={canvas} src={src} book={poster} draft={posterDraft} line={line} frame={frame} onReady={setReady} expand={!busy && ready===frame ? expand : null}>
+        {start && !returnTo && (!complete ? <>
+          {empty && <button className="jb-pager" aria-label="上一个示例"
+            onClick={() => setSample((sample + books.length - 1) % books.length)}><Icon type="prev"/></button>}
+          {empty || selected ? <button className="jb-sample" onClick={() => {
+            change({title:name,role:names,time,place});
+            window.scrollTo({top:0,behavior:'instant'});
+          }}>
+            <span>示例 · {name} / {role}</span><strong>填入</strong>
+          </button> : <span>示例 · {name} / {role}</span>}
+          {empty && <button className="jb-pager" aria-label="下一个示例"
+            onClick={() => setSample((sample + 1) % books.length)}><Icon type="next"/></button>}
+        </> : images.length>1 ? <>
+          <button className="jb-pager" aria-label="上一张底图" disabled={busy}
+            onClick={()=>pick((activeImage+images.length-1)%images.length)}><Icon type="prev"/></button>
+          <span className="jb-art-label" aria-live="polite">选底图 · {picture.label}　{activeImage+1}/{images.length}</span>
+          <button className="jb-pager" aria-label="下一张底图" disabled={busy}
+            onClick={()=>pick((activeImage+1)%images.length)}><Icon type="next"/></button>
+        </> : <span>海报预览</span>)}
+      </Poster>}
+      {stage==='poster' && posterDraft && <div className="jb-actions jb-output">
+        <SavePoster canvas={canvas} expand={expand} filename={posterName(name,cast)} text={text} ready={!busy && ready===frame} tell={tell}/>
+      </div>}
+    </div>
     {viewsEndpoint && <ToyStats statsId={statsId} title={jubenTitle} countVisit viewsEndpoint={viewsEndpoint} trend={ViewTrend}
       viewsLabel="{n} 次浏览" likeLabel={likeLabelZh(jubenTitle)} className="jb-stats"/>}
     {largeImage && <LargePoster src={largeImage} close={()=>setLargeImage('')}/>}

@@ -1,14 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { paint } from './poster.js';
+import { exportOptions, sharePng } from './exports.mjs';
 import Icon from './Icon.jsx';
 
 export default function Poster({ canvas, src, book, draft, line, frame, onReady, expand, children }) {
   const image = useRef(null);
   const [loaded, setLoaded] = useState(null);
+  const [typeReady, setTypeReady] = useState(false);
   const [error, setError] = useState(null);
   const [attempt, setAttempt] = useState(0);
-  const ready = (!src || loaded === src) && !!draft;
+  const ready = typeReady && (!src || loaded === src) && !!draft;
   const failed = !!src && error === src;
+
+  useEffect(() => {
+    // Canvas does not repaint when a font arrives. Wait for the title face
+    // once, allowing the system fallback if this webview cannot load it.
+    const done = () => setTypeReady(true);
+    if (document.fonts?.load) document.fonts.load('400 96px "Ma Shan Zheng"','邀').then(done,done);
+    else done();
+  }, []);
 
   useEffect(() => {
     // The server-rendered example may finish loading before React starts.
@@ -18,9 +28,9 @@ export default function Poster({ canvas, src, book, draft, line, frame, onReady,
 
   useEffect(() => {
     const drawable = ready && (!src || (image.current.complete && image.current.naturalWidth));
-    if (drawable) paint(canvas.current, image.current, book, draft, line);
+    if (drawable) paint(canvas.current, image.current, book, draft);
     onReady(drawable ? frame : null);
-  }, [canvas, ready, book, draft, line, frame, onReady, src]);
+  }, [canvas, ready, book, draft, frame, onReady, src]);
 
   return <figure className="jb-poster">
     <div className="jb-print" aria-busy={!ready && !failed}>
@@ -46,25 +56,26 @@ export function LargePoster({ src, close }) {
     onClick={e=>{if(e.target===e.currentTarget) ref.current.close();}} onClose={close}>
     <img src={src} alt="排版完成的拼车海报" width={1080} height={1440}/>
     <div>
+      <span>长按海报存到相册</span>
       <button type="button" onClick={()=>ref.current.close()}>关闭 <Icon type="close"/></button>
     </div>
   </dialog>;
 }
 
 export function SavePoster({ canvas, filename, text, ready, tell, expand }) {
-  const [share, setShare] = useState(false);
-  useEffect(() => {
-    setShare(Boolean(navigator.canShare?.({files:[new File([''], 'poster.png', {type:'image/png'})]})));
-  }, []);
+  const [{album,download,share}, setOptions] = useState({download:true});
+  useEffect(() => { setOptions(exportOptions(navigator)); }, []);
 
-  async function save(send) {
-    if (!send && /MicroMessenger/i.test(navigator.userAgent)) return expand();
-    const blob = await new Promise(resolve => canvas.current.toBlob(resolve));
-    if (!blob) return tell('导出失败，请重试。');
+  async function save(destination) {
+    const photos = destination==='album';
+    if (photos && album==='press') return expand();
+    const blob = await new Promise(resolve => canvas.current.toBlob(resolve,'image/png'));
+    if (!blob) return photos ? expand() : tell('导出失败，请重试。');
     const name = filename.replace(/[\\/:*?"<>|]/g, '-') + '.png';
-    if (send) {
-      try { await navigator.share({files:[new File([blob], name, {type:'image/png'})], text}); }
-      catch (e) { if (e.name !== 'AbortError') tell('分享失败，请先保存海报。'); }
+    if (destination!=='download') {
+      const file = new File([blob],name,{type:'image/png'});
+      const result = await sharePng(navigator,file,photos ? undefined : text);
+      if (result==='unavailable') return photos ? expand() : tell('分享失败，请先保存海报。');
       return;
     }
     const link = document.createElement('a');
@@ -75,9 +86,14 @@ export function SavePoster({ canvas, filename, text, ready, tell, expand }) {
   }
 
   return <>
-    <button className="jb-btn jb-primary" disabled={!ready} onClick={() => save(false)}><Icon type="save"/>保存海报</button>
-    {share && <button className="jb-btn jb-square" aria-label="分享图文" disabled={!ready} onClick={() => save(true)}>
-      <Icon type="share"/>
+    {album && <button className="jb-btn jb-primary jb-album" disabled={!ready} onClick={() => save('album')}>
+      <Icon type="image"/>存到相册
+    </button>}
+    {download && <button className={album ? 'jb-btn' : 'jb-btn jb-primary'} disabled={!ready} onClick={() => save('download')}>
+      <Icon type="save"/>{album ? '下载文件' : '保存海报'}
+    </button>}
+    {share && <button className="jb-btn" disabled={!ready} onClick={() => save('share')}>
+      <Icon type="share"/>分享图文
     </button>}
   </>;
 }
