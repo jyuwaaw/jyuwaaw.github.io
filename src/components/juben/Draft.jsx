@@ -98,7 +98,7 @@ export function PosterEditor({ draft, edit, busy, images, selected, pick, choice
       </div>
     </>}
     <details className="jb-manual">
-      <summary><Icon type="pen"/>{choices.length>1?'换一句或自己改':'编辑海报文字'} <small>{choices.length>1?voices[tone]:''}</small></summary>
+      <summary><Icon type="pen"/>编辑海报文字 <small>{choices.length>1?voices[tone]:''}</small></summary>
       <VoicePicker choices={choices} tone={tone} select={select} busy={busy}/>
       <div className="jb-writing">
         {Object.keys(fields).map(key => <PosterField key={tone+key} field={key} draft={draft} edit={edit} busy={busy}/>)}
@@ -126,17 +126,17 @@ export function References({book, cast, custom, hint, notes, references}) {
 }
 
 const flavors = ['纯爱','疯批','征服感','拉扯','嘴硬心软','沙雕','宿命感','克制'];
-export function Remix({ kind, busy, generate, saved, update, draft, online, label }) {
+export function Remix({ kind, busy, generate, saved, update, draft, online, label, inherited = '' }) {
   const text = kind === 'text';
-  const keywords = saved.keywords || '';
+  const keywords = saved.keywords ?? inherited;
   const tags = [...new Set(keywords.split(/[\s、，,；;＋+]+/u).filter(Boolean))];
   function toggle(word) {
     const list = tags.includes(word) ? tags.filter(tag=>tag!==word) : [...tags,word];
     update({keywords:list.join('、')});
   }
   return <div className="jb-remix">
-    {online && (text ? <details className="jb-preference">
-      <summary><Icon type="star" size={16}/>自定义文风 <small>{saved.applied || label}</small></summary>
+    {online && <details className="jb-preference">
+      <summary><Icon type="star" size={16}/>自定义文风 <small>{keywords.trim() || label}</small></summary>
       <div className="jb-tags" role="group" aria-label="文案关键词">
         {flavors.map(word=><button key={word} type="button" aria-pressed={tags.includes(word)}
           disabled={busy || (!tags.includes(word) && [...tags,word].join('、').length>48)}
@@ -144,19 +144,25 @@ export function Remix({ kind, busy, generate, saved, update, draft, online, labe
       </div>
       <input value={keywords} aria-label="自定义文案关键词" placeholder="自定义关键词" disabled={busy}
         maxLength={48} onChange={e=>update({keywords:e.target.value})}/>
-      <button className="jb-btn jb-rewrite" disabled={busy} onClick={()=>generate(kind)}>
+      {text && <button className="jb-btn jb-rewrite" disabled={busy} onClick={()=>generate(kind)}>
         {busy ? '正在写文案…' : keywords.trim() ? '按关键词重写' : '按人设再写一篇'}
+      </button>}
+    </details>}
+    {online && !text && <div className="jb-ai-actions">
+      <button className="jb-btn" disabled={busy} onClick={() => generate('poster')}>
+        <Icon type="pen"/>{busy === 'poster' ? '正在写海报…' : 'AI 重写文字'}
       </button>
-    </details> :
-      <button className="jb-link jb-again" disabled={busy} onClick={() => generate(kind)}>
-        <Icon type="star"/>{busy ? '正在绘图…' : 'AI 另画一张'}
+      <button className="jb-btn" disabled={busy} onClick={() => generate('image')}>
+        <Icon type="image"/>{busy === 'image' ? '正在绘图…' : 'AI 重绘底图'}
       </button>
-    )}
+    </div>}
     {(saved.previous || saved.draft) && <div className="jb-undo">
       {saved.previous && <button className="jb-link" disabled={busy}
-        onClick={() => update({draft:saved.previous,previous:draft,applied:saved.previousStyle,previousStyle:saved.applied})}>切回上一稿</button>}
+        onClick={() => update({draft:saved.previous,previous:draft,applied:saved.previousStyle,previousStyle:saved.applied,
+          ...(text && {lettering:saved.previousLettering,previousLettering:saved.lettering})})}>切回上一稿</button>}
       {saved.draft && <button className="jb-link" disabled={busy}
-        onClick={() => update({draft:null,previous:draft,applied:'',previousStyle:saved.applied})}>恢复原稿</button>}
+        onClick={() => update({draft:null,previous:draft,applied:'',previousStyle:saved.applied,
+          ...(text && {lettering:null,previousLettering:saved.lettering})})}>恢复原稿</button>}
     </div>}
   </div>;
 }

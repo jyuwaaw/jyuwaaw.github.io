@@ -92,7 +92,10 @@ export default function Studio({ statsId, books, example, firstSources, firstNot
   const versions = saved.versions || {};
   const current = versions[tone] || {};
   const draft = current.draft || choices[tone];
-  const voicePicker = {tone, choices:choices.map((item,i) => versions[i]?.draft || item), select:tone => update({tone})};
+  const lettering = current.lettering || {};
+  const posterDraft = lettering.draft || draft;
+  const voicePicker = {tone, choices:choices.map((item,i) =>
+    (stage==='poster' && versions[i]?.lettering?.draft) || versions[i]?.draft || item), select:tone => update({tone})};
   const baseImages = book ? visualChoices(book.id, role, group ? cast : null) : custom || simple ? papers : [];
   const uploaded = uploads.current.get(name);
   const images = [...baseImages,...(saved.generated || []),...(uploaded ? [uploaded] : [])];
@@ -110,7 +113,7 @@ export default function Studio({ statsId, books, example, firstSources, firstNot
   const poster = useMemo(() => ({name, color, time, place, cast, mark, paper, titleWidth}), [name, color, time, place, cast, mark, paper, titleWidth]);
   const line = casting(poster, cast, time, place);
   const text = draft ? caption(draft,line) : '';
-  const frame = useMemo(() => ({}), [src, line, draft, poster]);
+  const frame = useMemo(() => ({}), [src, line, posterDraft, poster]);
   const start = stage === 'start';
   const story = stage === 'copy';
   const warning = invalidCast ? '每个角色名最多 18 字，多个名字用顿号隔开，人数最多 99 人。' :
@@ -142,8 +145,16 @@ export default function Studio({ statsId, books, example, firstSources, firstNot
   function revise(values) {
     update({versions:{...versions,[tone]:{...current,...values}}});
   }
+  function revisePoster(values) {
+    revise({lettering:{...lettering,...values}});
+  }
   function edit(values) {
+    if (lettering.draft && 'title' in values) return revisePoster({draft:{...posterDraft,...values}});
     revise({draft:{...draft,...values}});
+  }
+  function editPoster(values) {
+    if (lettering.draft) revisePoster({draft:{...posterDraft,...values}});
+    else edit(values);
   }
   function show(step) {
     setLargeImage('');
@@ -254,18 +265,25 @@ export default function Studio({ statsId, books, example, firstSources, firstNot
 
   async function generate(kind) {
     if (busy) return;
-    setBusy(true);
+    setBusy(kind);
     try {
       const profile = custom ? {profile:custom.profile} :
         {play:book.id,...(group ? {group:cast} : {role})};
-      if (kind === 'image') {
-        await redraw({...profile,setting:draft.setting,visual:picture?.src ? picture.visual : picture?.file});
+      if (kind === 'image' || kind === 'poster') {
+        const scene = {...profile,setting:draft.setting,visual:picture?.src ? picture.visual : picture?.file};
+        if (kind === 'image') await redraw(scene);
+        else {
+          const keywords = (lettering.keywords ?? current.applied ?? '').trim();
+          const result = await request({...scene,kind,style:tone,...(keywords && {keywords})});
+          revisePoster({draft:result.draft,previous:lettering.draft,applied:keywords,previousStyle:lettering.applied});
+        }
       } else {
         const keywords = (current.keywords || '').trim();
         const result = await request({...profile,kind,style:tone,...(keywords && {keywords})});
-        revise({draft:{...result.draft,setting:result.setting},previous:draft,applied:keywords,previousStyle:current.applied});
+        revise({draft:{...result.draft,setting:result.setting},previous:draft,applied:keywords,previousStyle:current.applied,
+          previousLettering:current.lettering,lettering:null});
       }
-      tell(kind === 'image' ? '已更新底图' : '已更新文案');
+      tell(kind === 'image' ? '已更新底图' : kind === 'poster' ? '已更新海报文字' : '已更新文案');
     } catch (e) { tell(e.name === 'Error' ? e.message : '暂时无法生成，原稿已保留。'); }
     finally { setBusy(false); }
   }
@@ -302,7 +320,7 @@ export default function Studio({ statsId, books, example, firstSources, firstNot
     {searching || invalidCast || (!book && !complete) || unavailable && !draft ? <aside className="jb-wait">
       <h2>{name && <>《{name}》<br/></>}{group ? '缺 '+cast.count+' 人 · ' : ''}{castLabel(cast)}</h2>
       {busy && <p role="status">{hint.trim() ? '正在创作…' : '正在查找角色资料…'}</p>}
-    </aside> : <Poster canvas={canvas} src={src} book={poster} draft={draft} line={line} frame={frame} onReady={setReady} expand={!busy && ready===frame ? expand : null}>
+    </aside> : <Poster canvas={canvas} src={src} book={poster} draft={posterDraft} line={line} frame={frame} onReady={setReady} expand={!busy && ready===frame ? expand : null}>
       {start && (!complete ? <>
         {empty && <button className="jb-pager" aria-label="上一个示例"
           onClick={() => setSample((sample + books.length - 1) % books.length)}><Icon type="prev"/></button>}
@@ -330,10 +348,10 @@ export default function Studio({ statsId, books, example, firstSources, firstNot
           <Remix kind="text" busy={busy} generate={generate} label={preference}
             saved={current} update={revise} draft={draft} online={!!api && !simple}/>
         </Story> : <>
-          <PosterEditor draft={draft} edit={edit} busy={busy} images={images} selected={activeImage}
+          <Remix kind="poster" busy={busy} generate={generate} label={preference}
+            saved={lettering} inherited={current.applied} update={revisePoster} draft={posterDraft} online={!!api && !simple}/>
+          <PosterEditor draft={posterDraft} edit={editPoster} busy={busy} images={images} selected={activeImage}
             pick={pick} upload={upload} {...voicePicker} role={mark}/>
-          <Remix kind="image" busy={busy} generate={generate}
-            saved={current} update={revise} draft={draft} online={!!api && !simple}/>
         </>}
         {!simple && (story || custom) && <References key={key} book={book} cast={cast}
           custom={custom} hint={hint} notes={notes || firstNotes} references={custom?.sources || references || firstSources || []}/>}
