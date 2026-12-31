@@ -1,5 +1,5 @@
-/* The playbill title is the only lettering we ship. The twelve glyphs cover
-   the four headings and the seal. See public/juben/OFL-MaShanZheng.txt. */
+/* Local subset for headings, book names and the invitation seal.
+   See public/juben/OFL-MaShanZheng.txt. */
 @font-face {
   font-family: "Ma Shan Zheng";
   src: url("../../assets/juben/ma-shan-zheng.woff2") format("woff2");
@@ -369,7 +369,11 @@ main:has(.jb)::before {
   display:block; width:min(96vw,calc(75dvh - 76px),810px); height:auto;
   -webkit-touch-callout:default;
 }
-.jb-large div { display:flex; justify-content:flex-end; color:#eee; font-size:14px; }
+.jb-large div { display:flex; align-items:center; justify-content:flex-end; color:#eee; font-size:14px; }
+.jb-large span { display:none; margin-right:auto; padding-left:6px; }
+@media(pointer:coarse),(max-width:800px) {
+  .jb-large span { display:block; }
+}
 .jb-large button { min-height:50px; padding:0 6px; }
 html:has(.jb-large[open]) { overflow:hidden; }
 
@@ -455,6 +459,9 @@ html:has(.jb-large[open]) { overflow:hidden; }
   .jb-keyword button { width:34px; }
   .jb-scenes:has(button:nth-child(4)) span { font-size:12px; }
   .jb-field-heading>small { max-width:60%; }
+}
+@media(max-width:359px) {
+  .jb-output:has(.jb-album):has(:nth-child(3)) svg { display:none; }
 }
 @media(prefers-reduced-motion:reduce) {
   .jb :is(button,summary,input,textarea) { transition:none; }
