@@ -76,8 +76,8 @@ export function SavePoster({ canvas, filename, text, ready, tell, expand }) {
 
   return <>
     <button className="jb-btn jb-primary" disabled={!ready} onClick={() => save(false)}><Icon type="save"/>保存海报</button>
-    {share && <button className="jb-btn jb-square" aria-label="分享图文" disabled={!ready} onClick={() => save(true)}>
-      <Icon type="share"/>
+    {share && <button className="jb-btn" disabled={!ready} onClick={() => save(true)}>
+      <Icon type="share"/>分享图文
     </button>}
   </>;
 }
