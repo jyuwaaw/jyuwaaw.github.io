@@ -218,7 +218,10 @@
 .jb-manual summary::after { content:'＋'; }
 .jb-manual[open] summary::after { content:'－'; }
 .jb-manual summary::-webkit-details-marker {display:none}
-.jb-again { flex-wrap:wrap; width:100%; justify-content:flex-start; margin-top:5px; }
+.jb-ai-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:6px; }
+.jb-page-poster .jb-remix:empty { display:none; }
+.jb-ai-actions .jb-btn { color:var(--ink); font-size:14px; min-height:44px; padding:8px 4px; gap:6px; }
+.jb-page-poster .jb-preference[open] { padding-bottom:4px; }
 .jb-content { overflow-wrap:anywhere; }
 .jb-sources { display:flex; gap:12px; flex-wrap:wrap; color:var(--muted); font-size:13px; padding-bottom:6px }
 .jb-sources a { text-decoration:underline; text-underline-offset:3px; }

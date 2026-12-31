@@ -2,7 +2,7 @@
   "name": "benji-photo-likes",
   "main": "index.mjs",
   "compatibility_date": "2026-10-16",
-  "vars": { "ALLOWED_ORIGINS": "https://jyuwaaw.github.io" },
+  "vars": { "ALLOWED_ORIGINS": "https://jyuwaaw.github.io,https://ruxitie.pages.dev" },
   "d1_databases": [{
     "binding": "DB",
     "database_name": "benji-photo-likes",
