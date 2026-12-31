@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { voices } from '../../../lib/juben-art.mjs';
 import { posterLines } from '../../../lib/juben-flow.mjs';
 import { artwork } from './resources.mjs';
@@ -79,15 +79,17 @@ function KeywordAction({ kind, value, change, busy, generate }) {
 }
 
 function VoicePicker({ editor, select, busy, poster }) {
+  const name = useId();
   const { choices, tone } = editor;
   if (choices.length<2) return null;
-  return <div className="jb-voices" role="group" aria-label={poster ? '海报写法' : '文案写法'}>
-    {choices.map((item,index) => {
-      return <button key={index} aria-pressed={tone===index} disabled={busy} onClick={()=>select(index)}>
-        <strong>{voices[index]}</strong>
-        {!poster && <><span>{item.body?.split('\n')[0] || item.end || '空白文案'}</span>{tone===index && <Icon type="check" size={16}/>}</>}
-      </button>;
-    })}
+  return <div className="jb-voices" role="radiogroup" aria-label={poster ? '海报写法' : '文案写法'}>
+    {choices.map((item,index)=><label key={index}>
+      <input type="radio" name={name} value={index} checked={tone===index} disabled={busy}
+        aria-label={voices[index]} aria-describedby={poster ? undefined : name+'-'+index}
+        onChange={()=>select(index)}/>
+      <strong>{voices[index]}</strong>
+      {!poster && <span id={name+'-'+index}>{item.body?.split('\n')[0] || item.end || '空白文案'}</span>}
+    </label>)}
   </div>;
 }
 
